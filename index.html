@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="해마 일기">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#FAF8F5">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23FFD43B'/><circle cx='35' cy='42' r='6' fill='%233B2314'/><circle cx='65' cy='42' r='6' fill='%233B2314'/><path d='M35 62 Q50 76 65 62' stroke='%233B2314' stroke-width='6' fill='none' stroke-linecap='round'/></svg>">
+    <title>해마 일기 (HAEMA) - Google Drive 연동</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@400;700&family=Gaegu:wght@400;700&family=Hi+Melody&family=Inter:wght@400;500;600;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                darkMode: 'class',
+                theme: {
+                    extend: {
+                        colors: {
+                            paper: {
+                                light: '#FAF8F5',
+                                dark: '#171614'
+                            }
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+    <style>
+        /* DGB대구은행 IM혜민체 (웹폰트) */
+        @font-face {
+            font-family: 'IM_Hyemin';
+            src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2106@1.1/IM_Hyemin-Regular.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'IM_Hyemin';
+            src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2106@1.1/IM_Hyemin-Bold.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        :root {
+            --diary-font: 'IM_Hyemin', 'Noto Sans KR', sans-serif;
+            --diary-font-size: 15px;
+        }
+
+        html, body {
+            font-family: var(--diary-font);
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+
+        body {
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        .diary-font-apply {
+            font-family: var(--diary-font);
+            font-size: var(--diary-font-size);
+        }
+
+        .diary-content {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.3); border-radius: 9999px; }
+
+        .safe-top { padding-top: max(18px, env(safe-area-inset-top)); }
+        .safe-bottom { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+
+        @media print {
+            body { background: #FFFFFF !important; color: #111111 !important; }
+            .no-print { display: none !important; }
+            #printView { display: block !important; }
+        }
+    </style>
+</head>
+<body class="bg-stone-200/70 dark:bg-stone-950 text-stone-800 dark:text-stone-200 min-h-[100dvh] flex items-center justify-center sm:p-4 antialiased selection:bg-amber-200 dark:selection:bg-amber-900">
+
+    <!-- 모바일 폰 프레임 컨테이너 -->
+    <div id="phoneFrame" class="no-print w-full sm:max-w-[390px] min-h-[100dvh] sm:min-h-[780px] sm:h-[844px] sm:max-h-[92dvh] bg-[#FAF8F5] dark:bg-[#171614] sm:rounded-[36px] sm:shadow-[0_20px_60px_rgba(0,0,0,0.18)] sm:border sm:border-stone-300/70 dark:sm:border-stone-800 flex flex-col relative overflow-hidden">
+
+        <!-- ===================================================================
+             화면 1: 메인 화면 (달력 뷰 / 타임라인 목록 뷰)
+             =================================================================== -->
+        <div id="mainView" class="flex-1 flex flex-col h-full overflow-hidden relative">
+            <header class="px-5 safe-top pb-2 flex items-center justify-between shrink-0">
+                <button id="viewModeToggleBtn" onclick="toggleMainSubView()" class="p-2 -ml-2 rounded-xl text-stone-700 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition flex items-center gap-1.5" title="달력 / 타임라인 전환">
+                    <svg id="listViewIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"></path>
+                    </svg>
+                    <svg id="calViewIcon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                </button>
+
+                <div class="flex items-center gap-1.5">
+                    <button onclick="openSettingsView('cloud')" class="px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-white/90 dark:bg-stone-800/90 border border-stone-200/80 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700 transition flex items-center gap-1.5" title="Google Drive 백업 상태">
+                        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-stone-400"></span>
+                        <span id="cloudStatusText">Google Drive</span>
+                    </button>
+                    <button onclick="openSettingsView('menu')" class="p-2 -mr-2 rounded-xl text-stone-700 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="설정">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 달력 뷰 (좌우 스와이프 지원) -->
+            <section id="calendarSubView" class="flex-1 flex flex-col px-5 pt-2 pb-24 overflow-y-auto">
+                <div class="flex items-center justify-between mb-6 mt-1">
+                    <button onclick="changeMonth(-1)" class="p-2 rounded-full text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="이전 달">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <button type="button" onclick="openMonthPickerModal()" class="text-center select-none px-4 py-1.5 rounded-2xl hover:bg-stone-200/50 dark:hover:bg-stone-800/70 transition group" title="연도·월 선택">
+                        <div id="calYearLabel" class="text-xs font-medium text-stone-500 dark:text-stone-400 tracking-widest flex items-center justify-center gap-1">
+                            <span>2026년</span>
+                        </div>
+                        <div id="calMonthLabel" class="text-xl font-bold text-stone-800 dark:text-stone-100 tracking-wider mt-0.5 flex items-center justify-center gap-1">
+                            <span>12월</span>
+                            <svg class="w-3.5 h-3.5 text-stone-400 group-hover:text-stone-600 transition" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </button>
+                    <button onclick="changeMonth(1)" class="p-2 rounded-full text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="다음 달">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                </div>
+
+                <div id="calendarGrid" class="grid grid-cols-7 gap-y-4 gap-x-1 place-items-center"></div>
+            </section>
+
+            <!-- 타임라인 목록 뷰 -->
+            <section id="timelineSubView" class="hidden flex-1 flex flex-col px-5 pt-2 pb-24 overflow-y-auto">
+                <div class="flex items-center justify-between mb-4 mt-1">
+                    <button type="button" onclick="openMonthPickerModal()" class="text-lg font-bold text-stone-800 dark:text-stone-100 tracking-wider flex items-center gap-1" id="timelineYearLabel">
+                        2026.12
+                    </button>
+                    <input type="text" id="timelineSearchInput" oninput="renderTimeline()" placeholder="검색..."
+                        class="w-36 px-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs outline-none focus:border-stone-400 transition">
+                </div>
+
+                <div id="timelineList" class="divide-y divide-dashed divide-stone-300 dark:divide-stone-700"></div>
+
+                <div id="timelineEmpty" class="hidden text-center py-16 text-stone-400 text-sm">
+                    아직 작성된 일기가 없습니다.<br>아래 + 버튼을 눌러 오늘을 기록해보세요.
+                </div>
+            </section>
+
+            <!-- 하단 중앙 플로팅 + 버튼 -->
+            <div class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 safe-bottom">
+                <button onclick="startNewDiaryFlow()" class="w-12 h-12 rounded-2xl bg-white dark:bg-stone-800 shadow-[0_4px_20px_rgba(0,0,0,0.1)] border border-stone-200/70 dark:border-stone-700 flex items-center justify-center text-stone-700 dark:text-stone-200 hover:scale-105 active:scale-95 transition" title="새 일기 쓰기">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             화면 2: 오늘의 감정 선택 화면 (3D 클레이 스타일 9종 3×3 그리드)
+             =================================================================== -->
+        <div id="moodPickerView" class="hidden flex-1 flex flex-col h-full px-6 safe-top safe-bottom overflow-y-auto">
+            <div class="flex items-center justify-between mb-6">
+                <button onclick="closeMoodPicker()" class="p-2 -ml-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <span id="moodPickerDateLabel" class="text-xs font-medium text-stone-400"></span>
+                <div class="w-9"></div>
+            </div>
+
+            <h2 class="text-center text-xl font-bold text-stone-800 dark:text-stone-100 mb-6 tracking-tight">
+                오늘의 감정을 골라보세요 ✨
+            </h2>
+
+            <div id="moodGrid" class="grid grid-cols-3 gap-y-5 gap-x-3 place-items-center my-auto pb-8"></div>
+        </div>
+
+        <!-- ===================================================================
+             화면 3: 일기 작성 / 수정 화면
+             =================================================================== -->
+        <div id="editorView" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+            <header class="px-5 safe-top pb-2 flex items-center justify-between shrink-0">
+                <button onclick="closeEditorView()" class="p-2 -ml-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <button type="button" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden px-2.5 py-1 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
+                    오전 12:00
+                </button>
+                <div class="w-9"></div>
+            </header>
+
+            <div class="flex-1 flex flex-col px-6 pt-1 pb-4 overflow-y-auto">
+                <div class="flex justify-center mb-2.5">
+                    <button type="button" onclick="reopenMoodPickerFromEditor()" id="editorMoodStickerBtn" class="p-1 rounded-full hover:scale-105 transition" title="감정 변경하기"></button>
+                </div>
+
+                <div class="text-center mb-5">
+                    <label class="inline-block cursor-pointer group">
+                        <div id="editorDateDisplay" class="text-base font-bold text-stone-800 dark:text-stone-100 group-hover:text-amber-600 transition">2026년 12월 16일</div>
+                        <div id="editorDayDisplay" class="text-xs text-stone-400 mt-0.5">수요일</div>
+                        <input type="date" id="editorDateInput" onchange="onEditorDateChange()" class="sr-only">
+                    </label>
+                </div>
+
+                <textarea id="editorContentInput" placeholder="오늘 하루를 기록해요"
+                    class="diary-font-apply flex-1 w-full min-h-[200px] bg-transparent border-none outline-none resize-none text-stone-800 dark:text-stone-200 placeholder:text-stone-400/80 leading-relaxed"></textarea>
+
+                <div id="editorImagesWrapper" class="hidden mt-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] text-stone-400 font-medium">첨부 사진 (<span id="editorImageCount">0</span>/5)</span>
+                        <div class="flex items-center gap-1 bg-stone-200/70 dark:bg-stone-800 p-0.5 rounded-lg">
+                            <button type="button" onclick="setPhotoRatio('1:1')" id="ratioBtn11" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">1:1</button>
+                            <button type="button" onclick="setPhotoRatio('4:3')" id="ratioBtn43" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">4:3</button>
+                        </div>
+                    </div>
+                    <div id="editorImageGrid" class="grid grid-cols-3 gap-2"></div>
+                </div>
+            </div>
+
+            <footer class="px-5 py-3 safe-bottom border-t border-stone-200/80 dark:border-stone-800 bg-[#FAF8F5] dark:bg-[#171614] flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <label class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer transition" title="사진 첨부 (최대 5장)">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <input type="file" id="editorImageInput" accept="image/*" multiple onchange="handleEditorImages(event)" class="hidden">
+                    </label>
+                    <button type="button" onclick="toggleTimeInput()" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="작성 시간 추가/제거">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </button>
+                </div>
+                <button type="button" onclick="saveCurrentDiary()" class="p-2 rounded-xl text-stone-800 dark:text-stone-100 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition" title="저장">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                </button>
+            </footer>
+        </div>
+
+        <!-- ===================================================================
+             화면 4: 설정 화면 및 서브 화면
+             =================================================================== -->
+        <div id="settingsView" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+            <header class="px-5 safe-top pb-3.5 flex items-center justify-between border-b border-stone-200/60 dark:border-stone-800 shrink-0">
+                <button onclick="settingsBack()" class="p-2 -ml-2 rounded-xl text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <h2 id="settingsHeaderTitle" class="text-base font-bold text-stone-800 dark:text-stone-100">설정</h2>
+                <div class="w-9"></div>
+            </header>
+
+            <!-- 4-1. 설정 메인 메뉴 -->
+            <div id="settingsMenuPage" class="p-5 space-y-1 overflow-y-auto">
+                <button onclick="openSettingsSub('font')" class="w-full px-3 py-3.5 rounded-2xl flex items-center justify-between hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">
+                    <div class="flex items-center gap-4">
+                        <span class="w-6 text-center font-serif text-lg font-bold text-stone-700 dark:text-stone-300">T</span>
+                        <span class="text-sm font-medium text-stone-800 dark:text-stone-200">폰트</span>
+                    </div>
+                    <span id="currentFontNameLabel" class="text-xs text-stone-400">IM혜민체 (기본)</span>
+                </button>
+
+                <div class="w-full px-3 py-3.5 rounded-2xl flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <svg class="w-5 h-5 mx-0.5 text-stone-700 dark:text-stone-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                        <span class="text-sm font-medium text-stone-800 dark:text-stone-200">다크 모드</span>
+                    </div>
+                    <button type="button" onclick="toggleTheme()" id="darkModeSwitch" class="w-11 h-6 rounded-full bg-stone-300 dark:bg-emerald-500 p-0.5 transition-colors relative">
+                        <span class="block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform dark:translate-x-5"></span>
+                    </button>
+                </div>
+
+                <button onclick="openSettingsSub('pdf')" class="w-full px-3 py-3.5 rounded-2xl flex items-center justify-between hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">
+                    <div class="flex items-center gap-4">
+                        <svg class="w-5 h-5 mx-0.5 text-stone-700 dark:text-stone-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+                        </svg>
+                        <span class="text-sm font-medium text-stone-800 dark:text-stone-200">PDF로 저장</span>
+                    </div>
+                </button>
+
+                <button onclick="openSettingsSub('cloud')" class="w-full px-3 py-3.5 rounded-2xl flex items-center justify-between hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">
+                    <div class="flex items-center gap-4">
+                        <svg class="w-5 h-5 mx-0.5 text-stone-700 dark:text-stone-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+                        </svg>
+                        <span class="text-sm font-medium text-stone-800 dark:text-stone-200">백업/복원 (Google Drive)</span>
+                    </div>
+                    <span id="settingsCloudBadge" class="text-xs text-stone-400">미연동</span>
+                </button>
+            </div>
+
+            <!-- 4-2. 폰트 설정 페이지 -->
+            <div id="settingsFontPage" class="hidden flex-1 flex flex-col overflow-y-auto">
+                <div class="px-6 py-6 border-b border-stone-200/80 dark:border-stone-800 text-center">
+                    <div id="fontPreviewSticker" class="flex justify-center mb-2.5"></div>
+                    <div class="text-sm font-bold text-stone-800 dark:text-stone-100">2026년 12월 16일</div>
+                    <div class="text-xs text-stone-400 mb-3">수요일</div>
+                    <p id="fontPreviewText" class="text-stone-700 dark:text-stone-300 leading-relaxed max-w-xs mx-auto">
+                        오늘 친구와 함께 카페에서 따뜻한 커피를 마시며 소소한 이야기를 나눴다. 내일도 좋은 하루가 되기를!
+                    </p>
+                </div>
+                <div id="fontOptionsList" class="p-5 space-y-1.5"></div>
+            </div>
+
+            <!-- 4-3. PDF 저장 페이지 -->
+            <div id="settingsPdfPage" class="hidden flex-1 flex flex-col justify-between p-6 safe-bottom">
+                <div class="flex-1 flex flex-col items-center justify-center text-center px-3">
+                    <div class="w-16 h-16 rounded-2xl bg-stone-200/60 dark:bg-stone-800 flex items-center justify-center text-stone-500 dark:text-stone-400 mb-4">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-sm font-bold text-stone-800 dark:text-stone-100 mb-1.5">작성한 일기를 PDF로 저장합니다</h3>
+                    <p class="text-xs text-stone-500 dark:text-stone-400 leading-relaxed mb-5">
+                        저장 버튼을 누르면 인쇄 미리보기가 열립니다.<br>대상에서 <strong>'PDF로 저장'</strong>을 선택해주세요.
+                    </p>
+                    <div class="w-full space-y-1.5 text-left">
+                        <label class="block text-[11px] font-semibold text-stone-500">저장할 범위</label>
+                        <select id="pdfScopeSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-medium outline-none">
+                            <option value="all">전체 일기 모두 저장</option>
+                            <option value="currentMonth">현재 보고 있는 월만 저장</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="button" onclick="exportToPdf()" class="w-full py-3.5 rounded-2xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-sm font-semibold hover:opacity-90 transition">
+                    저장
+                </button>
+            </div>
+
+            <!-- 4-4. 백업/복원 (Google Drive) 페이지 -->
+            <div id="settingsCloudPage" class="hidden flex-1 flex flex-col justify-between p-5 safe-bottom overflow-y-auto space-y-4">
+                <div class="space-y-3.5">
+                    <div class="flex flex-col items-center text-center pt-1">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/50 flex items-center justify-center text-blue-600 dark:text-blue-400 mb-2.5">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-sm font-bold text-stone-800 dark:text-stone-100">Google Drive 클라우드 백업</h3>
+                        <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
+                            Google Cloud OAuth 클라이언트 ID를 등록하고 Google 로그인을 하면 내 Google Drive에 일기가 자동 저장됩니다.
+                        </p>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[11px] font-semibold text-stone-500 dark:text-stone-400">Google OAuth Client ID</label>
+                            <label class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                                JSON 파일 불러오기
+                                <input type="file" accept=".json" onchange="importGDriveClientJson(event)" class="hidden">
+                            </label>
+                        </div>
+                        <input type="text" id="gdriveClientIdInput" placeholder="1234567890-xxxx.apps.googleusercontent.com"
+                            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs outline-none focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1">Drive 저장 파일명</label>
+                        <input type="text" id="gdriveFilenameInput" value="haema_diary_backup.json"
+                            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs outline-none">
+                    </div>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 cursor-pointer">
+                        <span class="text-xs font-medium text-stone-700 dark:text-stone-200">저장/수정/삭제 시 Drive 자동 업로드</span>
+                        <input type="checkbox" id="gdriveAutoSyncInput" class="w-4 h-4 accent-blue-600 rounded">
+                    </label>
+
+                    <div id="cloudDiagnosticBox" class="hidden p-3 rounded-xl text-xs leading-relaxed border"></div>
+
+                    <button type="button" onclick="connectGoogleDrive()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition flex items-center justify-center gap-2">
+                        <span>Google 계정으로 로그인 및 연동</span>
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="syncUploadToGDrive(false)" class="py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition">
+                            백업 (Drive 저장)
+                        </button>
+                        <button type="button" onclick="syncDownloadFromGDrive()" class="py-2.5 rounded-xl bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-600 text-stone-800 dark:text-stone-200 text-xs font-semibold hover:bg-stone-50 dark:hover:bg-stone-700 transition">
+                            복원 (불러오기)
+                        </button>
+                    </div>
+
+                    <div class="pt-2.5 border-t border-stone-200/80 dark:border-stone-800 flex items-center justify-between text-[11px] text-stone-500">
+                        <span>로컬 파일 백업:</span>
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" onclick="exportToTxt()" class="underline hover:text-stone-800 dark:hover:text-stone-200">.txt 저장</button>
+                            <button type="button" onclick="exportToJson()" class="underline hover:text-stone-800 dark:hover:text-stone-200">.json 저장</button>
+                            <label class="underline hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer">
+                                .json 복원
+                                <input type="file" accept=".json" onchange="importFromJson(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             모달: 연도·월 날짜 선택 창
+             =================================================================== -->
+        <div id="monthPickerModal" onclick="if(event.target===this) closeMonthPickerModal()" class="absolute inset-0 z-40 hidden bg-black/45 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-[#FAF8F5] dark:bg-[#22201D] w-full rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-700">
+                <div class="flex items-center justify-between mb-4">
+                    <button type="button" onclick="stepPickerYear(-1)" class="p-2 rounded-full hover:bg-stone-200/60 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <div id="pickerYearDisplay" class="text-lg font-bold text-stone-800 dark:text-stone-100 tracking-wider">2026</div>
+                    <button type="button" onclick="stepPickerYear(1)" class="p-2 rounded-full hover:bg-stone-200/60 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                </div>
+                <div id="pickerMonthsGrid" class="grid grid-cols-3 gap-2 mb-4"></div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="jumpToTodayFromPicker()" class="flex-1 py-2.5 rounded-xl bg-stone-200/70 dark:bg-stone-800 text-stone-700 dark:text-stone-200 text-xs font-semibold hover:bg-stone-300/70 transition">
+                        오늘로 이동
+                    </button>
+                    <button type="button" onclick="closeMonthPickerModal()" class="flex-1 py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition">
+                        닫기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             모달: 일기 상세 보기
+             =================================================================== -->
+        <div id="detailModal" onclick="if(event.target===this) closeDetailModal()" class="absolute inset-0 z-40 hidden bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-[#FAF8F5] dark:bg-[#22201D] w-full rounded-3xl shadow-2xl border border-stone-200/80 dark:border-stone-800 overflow-hidden max-h-[85%] flex flex-col">
+                <div class="px-5 pt-4 pb-2 flex items-center justify-between shrink-0">
+                    <button onclick="closeDetailModal()" class="p-2 -ml-2 rounded-xl text-stone-500 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                    <div class="flex items-center gap-1">
+                        <button id="detailEditBtn" class="p-2 rounded-xl text-stone-500 hover:text-amber-600 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="수정">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        </button>
+                        <button id="detailDeleteBtn" class="p-2 rounded-xl text-stone-500 hover:text-rose-600 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="삭제">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="px-6 pb-7 pt-1 overflow-y-auto">
+                    <div id="detailMoodIcon" class="flex justify-center mb-2.5"></div>
+                    <div class="text-center mb-5">
+                        <div id="detailDate" class="text-base font-bold text-stone-800 dark:text-stone-100"></div>
+                        <div id="detailDayTime" class="text-xs text-stone-400 mt-0.5"></div>
+                    </div>
+                    <div id="detailContent" class="diary-font-apply diary-content text-stone-700 dark:text-stone-300 leading-relaxed mb-4"></div>
+                    <div id="detailImages" class="grid gap-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 삭제 확인 모달 -->
+        <div id="deleteModal" class="absolute inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-white dark:bg-stone-900 w-full max-w-xs rounded-2xl p-5 shadow-xl border border-stone-200 dark:border-stone-800 text-center">
+                <h3 class="font-bold text-sm text-stone-900 dark:text-stone-100">이 일기를 삭제할까요?</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">삭제된 일기는 복구할 수 없습니다.</p>
+                <div class="flex gap-2">
+                    <button onclick="closeDeleteModal()" class="flex-1 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold">취소</button>
+                    <button id="confirmDeleteBtn" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold">삭제</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 이미지 확대 라이트박스 -->
+        <div id="lightboxModal" onclick="closeLightbox()" class="absolute inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out">
+            <img id="lightboxImg" src="" alt="확대 이미지" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain">
+        </div>
+
+        <!-- 토스트 알림 -->
+        <div id="toast" class="absolute bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap">
+            메시지
+        </div>
+    </div>
+
+    <!-- 인쇄(PDF) 전용 영역 -->
+    <div id="printView" class="hidden max-w-2xl mx-auto p-8 space-y-6"></div>
+
+    <!-- ===================================================================
+         JavaScript 로직
+         =================================================================== -->
+    <script>
+        const STORAGE_KEY = 'haema_diary_entries_v1';
+        const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
+        const THEME_KEY = 'haema_diary_theme_v1';
+        const FONT_KEY = 'haema_diary_font_v2';
+        const GDRIVE_CONFIG_KEY = 'haema_diary_gdrive_config_v1';
+        const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+        const MONTHS_SHORT = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+        const DAYS_KO = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+
+        // 유토이미지 3D 클레이 이모지 시리즈(22725695) 스타일 기반 9종 표정
+        const EMOTIONS = [
+            { id: 'thumbsup', label: '최고' },
+            { id: 'love', label: '설렘' },
+            { id: 'wink', label: '기분좋음' },
+            { id: 'cool', label: '여유' },
+            { id: 'think', label: '고민' },
+            { id: 'sleepy', label: '피곤' },
+            { id: 'shock', label: '당황' },
+            { id: 'sad', label: '슬픔' },
+            { id: 'angry', label: '화남' }
+        ];
+
+        const FONTS = [
+            { id: 'imhyemin', name: 'IM혜민체 (기본)', family: "'IM_Hyemin', 'Noto Sans KR', sans-serif", size: '15px' },
+            { id: 'default', name: '고딕체', family: "'Noto Sans KR', 'Inter', sans-serif", size: '15px' },
+            { id: 'nanumpen', name: '나눔 손글씨 펜', family: "'Nanum Pen Script', cursive", size: '21px' },
+            { id: 'gaegu', name: '개구 손글씨', family: "'Gaegu', cursive", size: '18px' },
+            { id: 'himelody', name: '하이 멜로디', family: "'Hi Melody', cursive", size: '18px' }
+        ];
+
+        let diaries = [];
+        let currentYear = new Date().getFullYear();
+        let currentMonth = new Date().getMonth();
+        let pickerYear = currentYear;
+        let mainSubView = 'calendar';
+        let settingsPage = 'menu';
+
+        let editorState = {
+            id: null,
+            date: '',
+            mood: 'thumbsup',
+            time: '',
+            images: [],
+            photoRatio: '1:1'
+        };
+
+        let gdriveConfig = {
+            clientId: '539756706919-d4eufbc5tspnst207sor889aegfmuofj.apps.googleusercontent.com',
+            filename: 'haema_diary_backup.json',
+            autoSync: true,
+            accessToken: '',
+            tokenExpiresAt: 0,
+            lastSyncedAt: null
+        };
+        let tokenClient = null;
+
+        // 1. 무선형 3D 클레이 이모지 SVG 생성기
+        let svgUidCounter = 0;
+        function getEmotionSvg(emotionId, size = 40) {
+            const uid = 'em' + (++svgUidCounter);
+            const eId = mapLegacyMood(emotionId);
+
+            let gradStops = `
+                <stop offset="0%" stop-color="#FFF099"/>
+                <stop offset="45%" stop-color="#FFD43B"/>
+                <stop offset="100%" stop-color="#F59F00"/>
+            `;
+            if (eId === 'shock') {
+                gradStops = `
+                    <stop offset="0%" stop-color="#74C0FC"/>
+                    <stop offset="45%" stop-color="#D0EBFF"/>
+                    <stop offset="70%" stop-color="#FFE066"/>
+                    <stop offset="100%" stop-color="#F59F00"/>
+                `;
+            } else if (eId === 'angry') {
+                gradStops = `
+                    <stop offset="0%" stop-color="#FF6B6B"/>
+                    <stop offset="50%" stop-color="#FFA94D"/>
+                    <stop offset="100%" stop-color="#F08C00"/>
+                `;
+            }
+
+            let details = '';
+            const blush = `
+                <ellipse cx="14" cy="28" rx="4.2" ry="2.4" fill="#FF8787" opacity="0.45"/>
+                <ellipse cx="34" cy="28" rx="4.2" ry="2.4" fill="#FF8787" opacity="0.45"/>
+            `;
+
+            if (eId === 'thumbsup') {
+                details = `
+                    ${blush}
+                    <path d="M14 21 Q17.5 16.5 21 21" stroke="#3B2314" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                    <path d="M27 21 Q30.5 16.5 34 21" stroke="#3B2314" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                    <path d="M17 26 Q24 35 31 26 Z" fill="#8C2D19"/>
+                    <path d="M20 30 Q24 33 28 30" fill="#FF8787"/>
+                    <g transform="translate(30, 24)">
+                        <rect x="2" y="6" width="11" height="10" rx="5" fill="url(#${uid}-hand)"/>
+                        <path d="M5 7 L5 2 C5 0 8.5 0 8.5 2 L8.5 7" fill="url(#${uid}-hand)"/>
+                    </g>
+                    <line x1="42" y1="21" x2="45" y2="19" stroke="#74C0FC" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="43" y1="25" x2="46" y2="25" stroke="#74C0FC" stroke-width="2" stroke-linecap="round"/>
+                `;
+            } else if (eId === 'love') {
+                details = `
+                    ${blush}
+                    <path d="M16.5 22 C13.5 19.5 12 17 14 15 C15.2 13.8 16.5 15 16.5 16.2 C16.5 15 17.8 13.8 19 15 C21 17 19.5 19.5 16.5 22 Z" fill="#FA5252"/>
+                    <path d="M31.5 22 C28.5 19.5 27 17 29 15 C30.2 13.8 31.5 15 31.5 16.2 C31.5 15 32.8 13.8 34 15 C36 17 34.5 19.5 31.5 22 Z" fill="#FA5252"/>
+                    <path d="M18 26 Q24 32 30 26" stroke="#3B2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                    <ellipse cx="18" cy="36" rx="4.5" ry="3.2" transform="rotate(-20 18 36)" fill="url(#${uid}-hand)"/>
+                    <ellipse cx="30" cy="36" rx="4.5" ry="3.2" transform="rotate(20 30 36)" fill="url(#${uid}-hand)"/>
+                `;
+            } else if (eId === 'wink') {
+                details = `
+                    ${blush}
+                    <circle cx="17.5" cy="20.5" r="2.6" fill="#3B2314"/>
+                    <circle cx="18.3" cy="19.5" r="0.9" fill="#FFFFFF"/>
+                    <path d="M27.5 20.5 Q31 17.5 34 20.5" stroke="#3B2314" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <path d="M17.5 26.5 Q24 33 30.5 26.5" stroke="#3B2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                    <g transform="translate(32, 20)">
+                        <rect x="2" y="8" width="9" height="8" rx="4" fill="url(#${uid}-hand)"/>
+                        <rect x="2" y="1" width="3.5" height="9" rx="1.7" transform="rotate(-14 3.5 5)" fill="url(#${uid}-hand)"/>
+                        <rect x="6.5" y="1" width="3.5" height="9" rx="1.7" transform="rotate(14 8 5)" fill="url(#${uid}-hand)"/>
+                    </g>
+                    <circle cx="9" cy="12" r="2" fill="#F783AC"/>
+                `;
+            } else if (eId === 'cool') {
+                details = `
+                    ${blush}
+                    <rect x="10" y="15" width="12.5" height="9.5" rx="4" fill="#212529"/>
+                    <rect x="25.5" y="15" width="12.5" height="9.5" rx="4" fill="#212529"/>
+                    <rect x="21" y="17.5" width="6" height="2.2" fill="#212529"/>
+                    <line x1="12.5" y1="17.5" x2="16" y2="17.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+                    <line x1="28" y1="17.5" x2="31.5" y2="17.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+                    <path d="M19 29 Q24 32.5 30 28.5" stroke="#3B2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                    <path d="M8 9 L9.5 12 L12.5 13 L9.5 14 L8 17 L6.5 14 L3.5 13 L6.5 12 Z" fill="#FFFFFF" opacity="0.9"/>
+                `;
+            } else if (eId === 'think') {
+                details = `
+                    <ellipse cx="17.5" cy="19.5" rx="2.4" ry="2.8" fill="#3B2314"/>
+                    <ellipse cx="30.5" cy="19" rx="2.4" ry="2.8" fill="#3B2314"/>
+                    <circle cx="18.2" cy="18.4" r="0.8" fill="#FFF"/>
+                    <circle cx="31.2" cy="17.9" r="0.8" fill="#FFF"/>
+                    <path d="M14 14 Q17.5 12 20.5 14" stroke="#5C3A21" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+                    <path d="M27.5 13 Q31 11 34 13.5" stroke="#5C3A21" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+                    <path d="M20 28.5 Q24 27.5 28 29" stroke="#3B2314" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                    <ellipse cx="18" cy="36" rx="5.5" ry="3.8" transform="rotate(-10 18 36)" fill="url(#${uid}-hand)"/>
+                    <text x="36" y="15" font-size="12" font-weight="900" fill="#FA5252">?</text>
+                `;
+            } else if (eId === 'sleepy') {
+                details = `
+                    ${blush}
+                    <path d="M13.5 21 Q17 23.5 20.5 21" stroke="#3B2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                    <path d="M27.5 21 Q31 23.5 34.5 21" stroke="#3B2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                    <ellipse cx="24" cy="29.5" rx="2.5" ry="2" fill="#8C2D19"/>
+                    <circle cx="29" cy="26" r="4.5" fill="#E7F5FF" opacity="0.82"/>
+                    <circle cx="27.8" cy="24.5" r="1.2" fill="#FFFFFF" opacity="0.9"/>
+                    <text x="34" y="13" font-size="9" font-weight="800" fill="#4DABF7">Z</text>
+                    <text x="39" y="8" font-size="7" font-weight="800" fill="#74C0FC">z</text>
+                `;
+            } else if (eId === 'shock') {
+                details = `
+                    <circle cx="17.5" cy="20" r="3.4" fill="#FFFFFF"/>
+                    <circle cx="17.5" cy="20" r="1.8" fill="#1E293B"/>
+                    <circle cx="30.5" cy="20" r="3.4" fill="#FFFFFF"/>
+                    <circle cx="30.5" cy="20" r="1.8" fill="#1E293B"/>
+                    <ellipse cx="24" cy="30" rx="3.8" ry="4.8" fill="#7F1D1D"/>
+                    <ellipse cx="11" cy="31" rx="4" ry="5" transform="rotate(-15 11 31)" fill="url(#${uid}-hand)"/>
+                    <ellipse cx="37" cy="31" rx="4" ry="5" transform="rotate(15 37 31)" fill="url(#${uid}-hand)"/>
+                `;
+            } else if (eId === 'sad') {
+                details = `
+                    <path d="M13 18 L19.5 21 L13 24" stroke="#3B2314" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M35 18 L28.5 21 L35 24" stroke="#3B2314" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M16 23 Q15 31 16 36" stroke="#74C0FC" stroke-width="3.2" fill="none" stroke-linecap="round" opacity="0.85"/>
+                    <path d="M32 23 Q33 31 32 36" stroke="#74C0FC" stroke-width="3.2" fill="none" stroke-linecap="round" opacity="0.85"/>
+                    <path d="M19 31 Q24 27 29 31" stroke="#3B2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                `;
+            } else {
+                details = `
+                    <line x1="13" y1="15" x2="20" y2="19" stroke="#3B2314" stroke-width="2.6" stroke-linecap="round"/>
+                    <line x1="35" y1="15" x2="28" y2="19" stroke="#3B2314" stroke-width="2.6" stroke-linecap="round"/>
+                    <circle cx="17.5" cy="21.5" r="2.2" fill="#3B2314"/>
+                    <circle cx="30.5" cy="21.5" r="2.2" fill="#3B2314"/>
+                    <path d="M18 31 Q24 26 30 31 Z" fill="#FFFFFF" stroke="#3B2314" stroke-width="1.6"/>
+                    <path d="M34 10 L36 12 M36 10 L34 12" stroke="#E03131" stroke-width="1.8" stroke-linecap="round"/>
+                `;
+            }
+
+            return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 5px rgba(0,0,0,0.12));">
+                <defs>
+                    <radialGradient id="${uid}-face" cx="35%" cy="30%" r="70%">
+                        ${gradStops}
+                    </radialGradient>
+                    <radialGradient id="${uid}-hand" cx="35%" cy="30%" r="70%">
+                        <stop offset="0%" stop-color="#FFF099"/>
+                        <stop offset="100%" stop-color="#F59F00"/>
+                    </radialGradient>
+                </defs>
+                <circle cx="24" cy="24" r="19" fill="url(#${uid}-face)"/>
+                <ellipse cx="18" cy="12" rx="6" ry="2.5" transform="rotate(-20 18 12)" fill="#FFFFFF" opacity="0.32"/>
+                ${details}
+            </svg>`;
+        }
+
+        // 2. 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initFont();
+            loadGDriveConfig();
+            loadDiaries();
+            initCalendarSwipe();
+            renderCalendar();
+            updateCloudStatusUI();
+        });
+
+        function initTheme() {
+            let saved = null;
+            try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+            if (saved === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+        }
+
+        function initFont() {
+            let fontId = 'imhyemin';
+            try { fontId = localStorage.getItem(FONT_KEY) || 'imhyemin'; } catch (e) {}
+            applyFont(fontId, false);
+        }
+
+        function applyFont(fontId, save = true) {
+            const f = FONTS.find(x => x.id === fontId) || FONTS[0];
+            document.documentElement.style.setProperty('--diary-font', f.family);
+            document.documentElement.style.setProperty('--diary-font-size', f.size);
+            document.getElementById('currentFontNameLabel').textContent = f.name;
+            if (save) {
+                try { localStorage.setItem(FONT_KEY, f.id); } catch (e) {}
+            }
+            if (!document.getElementById('settingsFontPage').classList.contains('hidden')) {
+                renderFontSettings();
+            }
+        }
+
+        // 3. 데이터 로드 & 호환성 매핑
+        function loadDiaries() {
+            try {
+                let raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    diaries = parsed.map(d => ({
+                        id: d.id || ('diary-' + Date.now()),
+                        date: d.date,
+                        mood: mapLegacyMood(d.mood),
+                        time: d.time || '',
+                        content: d.content || (d.title ? `${d.title}\n\n${d.content || ''}` : ''),
+                        images: Array.isArray(d.images) ? d.images : (d.image ? [d.image] : []),
+                        photoRatio: d.photoRatio || '1:1',
+                        updatedAt: d.updatedAt || Date.now()
+                    }));
+                } else {
+                    const today = getTodayString();
+                    diaries = [{
+                        id: 'sample-1',
+                        date: today,
+                        mood: 'thumbsup',
+                        time: '',
+                        content: 'IM혜민체와 귀여운 3D 감정 이모지로 새로워진 하루기록!\n\n달력을 좌우로 스와이프하거나 상단 날짜를 눌러 원하는 월로 바로 이동할 수 있고, 설정에서 Google Drive를 연동하면 일기가 자동으로 내 구글 드라이브에 백업됩니다.',
+                        images: [],
+                        photoRatio: '1:1',
+                        updatedAt: Date.now()
+                    }];
+                    saveToStorage(false);
+                }
+            } catch (e) {
+                diaries = [];
+            }
+        }
+
+        function mapLegacyMood(m) {
+            if (EMOTIONS.some(e => e.id === m)) return m;
+            const map = {
+                best: 'love', good: 'thumbsup', happy: 'thumbsup', excited: 'wink',
+                calm: 'cool', blank: 'think', soso: 'think', normal: 'think',
+                tired: 'sleepy', flustered: 'shock', bad: 'sad'
+            };
+            return map[m] || 'thumbsup';
+        }
+
+        function saveToStorage(triggerCloudSync = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(diaries));
+            } catch (e) {
+                showToast('저장 공간이 부족합니다.');
+            }
+            if (triggerCloudSync && isGDriveTokenValid() && gdriveConfig.autoSync) {
+                syncUploadToGDrive(true);
+            }
+        }
+
+        function getTodayString() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return (new Date(now - offset)).toISOString().split('T')[0];
+        }
+
+        function formatDateKorean(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            return {
+                full: `${y}년 ${m}월 ${d}일`,
+                monthDay: `${m}월 ${d}일`,
+                dayName: DAYS_KO[dateObj.getDay()]
+            };
+        }
+
+        // 4. 메인 화면 & 달력 & 스와이프 & 연도/월 선택
+        function toggleMainSubView() {
+            if (mainSubView === 'calendar') {
+                mainSubView = 'timeline';
+                document.getElementById('calendarSubView').classList.add('hidden');
+                document.getElementById('timelineSubView').classList.remove('hidden');
+                document.getElementById('listViewIcon').classList.add('hidden');
+                document.getElementById('calViewIcon').classList.remove('hidden');
+                renderTimeline();
+            } else {
+                mainSubView = 'calendar';
+                document.getElementById('timelineSubView').classList.add('hidden');
+                document.getElementById('calendarSubView').classList.remove('hidden');
+                document.getElementById('calViewIcon').classList.add('hidden');
+                document.getElementById('listViewIcon').classList.remove('hidden');
+                renderCalendar();
+            }
+        }
+
+        function changeMonth(delta) {
+            currentMonth += delta;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            } else if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            const grid = document.getElementById('calendarGrid');
+            if (grid) {
+                grid.style.transition = 'none';
+                grid.style.opacity = '0.35';
+                grid.style.transform = `translateX(${delta > 0 ? '18px' : '-18px'})`;
+                requestAnimationFrame(() => {
+                    grid.style.transition = 'transform 0.22s ease, opacity 0.22s ease';
+                    grid.style.opacity = '1';
+                    grid.style.transform = 'translateX(0)';
+                });
+            }
+            renderCalendar();
+        }
+
+        function initCalendarSwipe() {
+            const area = document.getElementById('calendarSubView');
+            if (!area) return;
+            let startX = 0;
+            let startY = 0;
+            let tracking = false;
+
+            area.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                tracking = true;
+            }, { passive: true });
+
+            area.addEventListener('touchend', (e) => {
+                if (!tracking || !e.changedTouches.length) return;
+                tracking = false;
+                const dx = e.changedTouches[0].clientX - startX;
+                const dy = e.changedTouches[0].clientY - startY;
+                if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    changeMonth(dx < 0 ? 1 : -1);
+                }
+            }, { passive: true });
+
+            let mouseDown = false;
+            area.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                startX = e.clientX;
+                startY = e.clientY;
+                mouseDown = true;
+            });
+            area.addEventListener('mouseup', (e) => {
+                if (!mouseDown) return;
+                mouseDown = false;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    changeMonth(dx < 0 ? 1 : -1);
+                }
+            });
+        }
+
+        function openMonthPickerModal() {
+            pickerYear = currentYear;
+            renderMonthPickerGrid();
+            document.getElementById('monthPickerModal').classList.remove('hidden');
+        }
+
+        function closeMonthPickerModal() {
+            document.getElementById('monthPickerModal').classList.add('hidden');
+        }
+
+        function stepPickerYear(delta) {
+            pickerYear += delta;
+            renderMonthPickerGrid();
+        }
+
+        function renderMonthPickerGrid() {
+            document.getElementById('pickerYearDisplay').textContent = `${pickerYear}년`;
+            document.getElementById('pickerMonthsGrid').innerHTML = MONTHS_SHORT.map((label, idx) => {
+                const isSelected = pickerYear === currentYear && idx === currentMonth;
+                return `
+                    <button type="button" onclick="selectYearMonth(${pickerYear}, ${idx})"
+                        class="py-2.5 rounded-xl text-xs font-semibold transition ${isSelected ? 'bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 shadow-xs' : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-700'}">
+                        ${label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectYearMonth(year, monthIdx) {
+            currentYear = year;
+            currentMonth = monthIdx;
+            closeMonthPickerModal();
+            if (mainSubView === 'calendar') renderCalendar();
+            else renderTimeline();
+        }
+
+        function jumpToTodayFromPicker() {
+            const now = new Date();
+            selectYearMonth(now.getFullYear(), now.getMonth());
+        }
+
+        function renderCalendar() {
+            document.getElementById('calYearLabel').querySelector('span').textContent = `${currentYear}년`;
+            document.getElementById('calMonthLabel').querySelector('span').textContent = MONTHS_SHORT[currentMonth];
+
+            const grid = document.getElementById('calendarGrid');
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            const todayStr = getTodayString();
+
+            const cells = [];
+            for (let i = 0; i < firstDay; i++) cells.push('<div></div>');
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayOfWeek = (firstDay + day - 1) % 7;
+                const entry = diaries.find(d => d.date === dateStr);
+
+                if (entry) {
+                    cells.push(`
+                        <button onclick="openDetailModal('${entry.id}')" class="w-10 h-10 flex items-center justify-center rounded-full hover:scale-110 transition" title="${dateStr}">
+                            ${getEmotionSvg(entry.mood, 38)}
+                        </button>
+                    `);
+                } else {
+                    const isToday = dateStr === todayStr;
+                    let colorClass = 'text-stone-700 dark:text-stone-300';
+                    if (dayOfWeek === 0) colorClass = 'text-rose-500 dark:text-rose-400';
+                    else if (dayOfWeek === 6) colorClass = 'text-blue-500 dark:text-blue-400';
+
+                    const todayBg = isToday ? 'bg-stone-200/80 dark:bg-stone-700 font-bold' : 'hover:bg-stone-200/50 dark:hover:bg-stone-800';
+                    cells.push(`
+                        <button onclick="openMoodPicker('${dateStr}')" class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-medium ${colorClass} ${todayBg} transition" title="${dateStr} 일기 쓰기">
+                            ${day}
+                        </button>
+                    `);
+                }
+            }
+            grid.innerHTML = cells.join('');
+        }
+
+        // 5. 타임라인 목록 렌더링
+        function renderTimeline() {
+            const listEl = document.getElementById('timelineList');
+            const emptyEl = document.getElementById('timelineEmpty');
+            const kw = document.getElementById('timelineSearchInput').value.trim().toLowerCase();
+
+            document.getElementById('timelineYearLabel').textContent = `${currentYear}.${String(currentMonth + 1).padStart(2, '0')}`;
+
+            let filtered = [...diaries].sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
+            if (kw) filtered = filtered.filter(d => d.content.toLowerCase().includes(kw) || d.date.includes(kw));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = filtered.map(d => {
+                const info = formatDateKorean(d.date);
+                const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
+                return `
+                    <article onclick="openDetailModal('${d.id}')" class="py-4 cursor-pointer hover:bg-stone-100/50 dark:hover:bg-stone-800/30 px-2 -mx-2 rounded-xl transition">
+                        <div class="flex items-start gap-3">
+                            <div class="shrink-0 mt-0.5">${getEmotionSvg(d.mood, 38)}</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-baseline gap-2 mb-1">
+                                    <span class="text-sm font-bold text-stone-800 dark:text-stone-100">${info.monthDay}</span>
+                                    <span class="text-xs text-stone-400">${info.dayName}${d.time ? ' · ' + escapeHtml(d.time) : ''}</span>
+                                </div>
+                                <p class="diary-font-apply diary-content text-stone-700 dark:text-stone-300 leading-relaxed line-clamp-4">${escapeHtml(d.content)}</p>
+                                ${d.images && d.images.length ? `
+                                    <div class="grid grid-cols-3 gap-1.5 mt-2.5">
+                                        ${d.images.slice(0, 3).map(img => `
+                                            <img src="${img}" class="w-full ${ratioClass} object-cover rounded-lg border border-stone-200/70 dark:border-stone-700">
+                                        `).join('')}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // 6. 감정 선택 플로우
+        function startNewDiaryFlow() {
+            openMoodPicker(getTodayString());
+        }
+
+        function openMoodPicker(dateStr, editExistingId = null) {
+            editorState.date = dateStr;
+            if (editExistingId !== 'keep') {
+                const existing = diaries.find(d => d.date === dateStr);
+                if (existing) {
+                    openEditorView(existing.id);
+                    return;
+                }
+                editorState.id = null;
+                editorState.content = '';
+                editorState.time = '';
+                editorState.images = [];
+                editorState.photoRatio = '1:1';
+            }
+
+            const info = formatDateKorean(dateStr);
+            document.getElementById('moodPickerDateLabel').textContent = `${info.full} ${info.dayName}`;
+
+            document.getElementById('moodGrid').innerHTML = EMOTIONS.map(e => `
+                <button type="button" onclick="selectMoodAndOpenEditor('${e.id}')" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl hover:bg-stone-200/50 dark:hover:bg-stone-800 hover:scale-105 transition">
+                    ${getEmotionSvg(e.id, 60)}
+                    <span class="text-[11px] font-medium text-stone-500 dark:text-stone-400">${e.label}</span>
+                </button>
+            `).join('');
+
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('editorView').classList.add('hidden');
+            document.getElementById('moodPickerView').classList.remove('hidden');
+        }
+
+        function closeMoodPicker() {
+            document.getElementById('moodPickerView').classList.add('hidden');
+            if (editorState.id || document.getElementById('editorContentInput').value.trim()) {
+                document.getElementById('editorView').classList.remove('hidden');
+            } else {
+                document.getElementById('mainView').classList.remove('hidden');
+            }
+        }
+
+        function selectMoodAndOpenEditor(moodId) {
+            editorState.mood = moodId;
+            document.getElementById('moodPickerView').classList.add('hidden');
+            renderEditorView();
+        }
+
+        function reopenMoodPickerFromEditor() {
+            editorState.content = document.getElementById('editorContentInput').value;
+            openMoodPicker(editorState.date, 'keep');
+        }
+
+        // 7. 일기 작성/수정 뷰
+        function openEditorView(id) {
+            const target = diaries.find(d => d.id === id);
+            if (!target) return;
+            editorState = {
+                id: target.id,
+                date: target.date,
+                mood: target.mood,
+                time: target.time || '',
+                images: [...(target.images || [])],
+                photoRatio: target.photoRatio || '1:1',
+                content: target.content
+            };
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('detailModal').classList.add('hidden');
+            renderEditorView();
+        }
+
+        function renderEditorView() {
+            document.getElementById('editorMoodStickerBtn').innerHTML = getEmotionSvg(editorState.mood, 56);
+            document.getElementById('editorDateInput').value = editorState.date;
+            updateEditorDateLabels();
+
+            const contentEl = document.getElementById('editorContentInput');
+            if (editorState.content !== undefined) contentEl.value = editorState.content;
+
+            updateTimeBadgeUI();
+            renderEditorImages();
+            document.getElementById('editorView').classList.remove('hidden');
+        }
+
+        function onEditorDateChange() {
+            editorState.date = document.getElementById('editorDateInput').value || getTodayString();
+            updateEditorDateLabels();
+        }
+
+        function updateEditorDateLabels() {
+            const info = formatDateKorean(editorState.date);
+            document.getElementById('editorDateDisplay').textContent = info.full;
+            document.getElementById('editorDayDisplay').textContent = info.dayName;
+        }
+
+        function toggleTimeInput() {
+            if (editorState.time) editorState.time = '';
+            else editorState.time = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+            updateTimeBadgeUI();
+        }
+
+        function updateTimeBadgeUI() {
+            const badge = document.getElementById('editorTimeBadge');
+            if (editorState.time) {
+                badge.textContent = editorState.time + ' ✕';
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function setPhotoRatio(ratio) {
+            editorState.photoRatio = ratio;
+            renderEditorImages();
+        }
+
+        function handleEditorImages(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+            const remaining = 5 - editorState.images.length;
+            if (remaining <= 0) return showToast('사진은 최대 5장까지 첨부할 수 있습니다.');
+            files.slice(0, remaining).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const MAX_W = 800;
+                        let w = img.width, h = img.height;
+                        if (w > MAX_W) { h *= MAX_W / w; w = MAX_W; }
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        editorState.images.push(canvas.toDataURL('image/jpeg', 0.72));
+                        renderEditorImages();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+            event.target.value = '';
+        }
+
+        function removeEditorImage(idx) {
+            editorState.images.splice(idx, 1);
+            renderEditorImages();
+        }
+
+        function renderEditorImages() {
+            const wrap = document.getElementById('editorImagesWrapper');
+            const grid = document.getElementById('editorImageGrid');
+            document.getElementById('editorImageCount').textContent = editorState.images.length;
+
+            const r11 = document.getElementById('ratioBtn11');
+            const r43 = document.getElementById('ratioBtn43');
+            if (editorState.photoRatio === '1:1') {
+                r11.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 shadow-xs';
+                r43.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium text-stone-500';
+            } else {
+                r43.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 shadow-xs';
+                r11.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium text-stone-500';
+            }
+
+            if (editorState.images.length === 0) {
+                wrap.classList.add('hidden');
+                return;
+            }
+            wrap.classList.remove('hidden');
+            const ratioClass = editorState.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
+            grid.innerHTML = editorState.images.map((src, i) => `
+                <div class="relative">
+                    <img src="${src}" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700">
+                    <button type="button" onclick="removeEditorImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function closeEditorView() {
+            document.getElementById('editorView').classList.add('hidden');
+            document.getElementById('mainView').classList.remove('hidden');
+        }
+
+        function saveCurrentDiary() {
+            const content = document.getElementById('editorContentInput').value.trim();
+            if (!content && editorState.images.length === 0) return showToast('일기 내용을 입력해주세요.');
+            if (editorState.id) {
+                const idx = diaries.findIndex(d => d.id === editorState.id);
+                if (idx !== -1) {
+                    diaries[idx] = {
+                        ...diaries[idx],
+                        date: editorState.date,
+                        mood: editorState.mood,
+                        time: editorState.time,
+                        content,
+                        images: editorState.images,
+                        photoRatio: editorState.photoRatio,
+                        updatedAt: Date.now()
+                    };
+                }
+                showToast('일기가 수정되었습니다.');
+            } else {
+                diaries.push({
+                    id: 'diary-' + Date.now(),
+                    date: editorState.date,
+                    mood: editorState.mood,
+                    time: editorState.time,
+                    content,
+                    images: editorState.images,
+                    photoRatio: editorState.photoRatio,
+                    updatedAt: Date.now()
+                });
+                showToast('일기가 저장되었습니다.');
+            }
+            saveToStorage(true);
+            closeEditorView();
+            if (mainSubView === 'calendar') renderCalendar();
+            else renderTimeline();
+        }
+
+        // 8. 상세 보기 & 삭제
+        function openDetailModal(id) {
+            const d = diaries.find(x => x.id === id);
+            if (!d) return;
+            const info = formatDateKorean(d.date);
+            document.getElementById('detailMoodIcon').innerHTML = getEmotionSvg(d.mood, 56);
+            document.getElementById('detailDate').textContent = info.full;
+            document.getElementById('detailDayTime').textContent = info.dayName + (d.time ? ` · ${d.time}` : '');
+            document.getElementById('detailContent').textContent = d.content;
+
+            const imgsEl = document.getElementById('detailImages');
+            const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
+            if (d.images && d.images.length) {
+                imgsEl.className = `grid ${d.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-2`;
+                imgsEl.innerHTML = d.images.map(src => `
+                    <img src="${src}" onclick="openLightbox('${src}')" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">
+                `).join('');
+            } else {
+                imgsEl.innerHTML = '';
+            }
+
+            document.getElementById('detailEditBtn').onclick = () => openEditorView(d.id);
+            document.getElementById('detailDeleteBtn').onclick = () => confirmDelete(d.id);
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+        }
+
+        function confirmDelete(id) {
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                diaries = diaries.filter(d => d.id !== id);
+                saveToStorage(true);
+                closeDeleteModal();
+                closeDetailModal();
+                if (mainSubView === 'calendar') renderCalendar();
+                else renderTimeline();
+                showToast('일기가 삭제되었습니다.');
+            };
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+        }
+
+        // 9. 설정 화면 제어
+        function openSettingsView(sub = 'menu') {
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('settingsView').classList.remove('hidden');
+            openSettingsSub(sub);
+        }
+
+        function openSettingsSub(page) {
+            settingsPage = page;
+            ['settingsMenuPage', 'settingsFontPage', 'settingsPdfPage', 'settingsCloudPage'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            const titleMap = { menu: '설정', font: '폰트', pdf: 'PDF로 저장', cloud: 'Google Drive 백업' };
+            document.getElementById('settingsHeaderTitle').textContent = titleMap[page] || '설정';
+
+            if (page === 'menu') {
+                document.getElementById('settingsMenuPage').classList.remove('hidden');
+                document.getElementById('settingsCloudBadge').textContent = isGDriveTokenValid() ? '연동됨' : (gdriveConfig.clientId ? '로그인 필요' : '미연동');
+            } else if (page === 'font') {
+                document.getElementById('settingsFontPage').classList.remove('hidden');
+                renderFontSettings();
+            } else if (page === 'pdf') {
+                document.getElementById('settingsPdfPage').classList.remove('hidden');
+            } else if (page === 'cloud') {
+                document.getElementById('settingsCloudPage').classList.remove('hidden');
+                populateGDriveInputs();
+            }
+        }
+
+        function settingsBack() {
+            if (settingsPage !== 'menu') openSettingsSub('menu');
+            else {
+                document.getElementById('settingsView').classList.add('hidden');
+                document.getElementById('mainView').classList.remove('hidden');
+                if (mainSubView === 'calendar') renderCalendar();
+                else renderTimeline();
+            }
+        }
+
+        function renderFontSettings() {
+            document.getElementById('fontPreviewSticker').innerHTML = getEmotionSvg('love', 46);
+            let currentId = 'imhyemin';
+            try { currentId = localStorage.getItem(FONT_KEY) || 'imhyemin'; } catch (e) {}
+            const activeFont = FONTS.find(f => f.id === currentId) || FONTS[0];
+            const preview = document.getElementById('fontPreviewText');
+            preview.style.fontFamily = activeFont.family;
+            preview.style.fontSize = activeFont.size;
+
+            document.getElementById('fontOptionsList').innerHTML = FONTS.map(f => {
+                const selected = f.id === currentId;
+                return `
+                    <button type="button" onclick="applyFont('${f.id}')" class="w-full px-4 py-3 rounded-2xl flex items-center justify-between hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">
+                        <span style="font-family: ${f.family}; font-size: ${f.id === 'imhyemin' || f.id === 'default' ? '14px' : '18px'};" class="text-stone-800 dark:text-stone-200">${f.name}</span>
+                        <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center ${selected ? 'border-stone-800 dark:border-amber-400' : 'border-stone-300 dark:border-stone-600'}">
+                            ${selected ? '<span class="w-2.5 h-2.5 rounded-full bg-stone-800 dark:bg-amber-400"></span>' : ''}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // 10. PDF 저장
+        function exportToPdf() {
+            const scope = document.getElementById('pdfScopeSelect').value;
+            let targets = [...diaries].sort((a, b) => a.date.localeCompare(b.date));
+            if (scope === 'currentMonth') {
+                const prefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+                targets = targets.filter(d => d.date.startsWith(prefix));
+            }
+            if (!targets.length) return showToast('저장할 일기가 없습니다.');
+
+            const printEl = document.getElementById('printView');
+            printEl.innerHTML = `
+                <div style="border-bottom: 2px solid #222; padding-bottom: 12px; margin-bottom: 24px;">
+                    <h1 style="font-size: 22px; font-weight: 700;">해마 일기 (HAEMA) 기록집</h1>
+                    <p style="font-size: 12px; color: #666; margin-top: 4px;">총 ${targets.length}편 · 출력일 ${getTodayString()}</p>
+                </div>
+                ${targets.map(d => {
+                    const info = formatDateKorean(d.date);
+                    return `
+                        <div style="padding: 16px 0; border-bottom: 1px dashed #ccc; page-break-inside: avoid;">
+                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                                ${getEmotionSvg(d.mood, 32)}
+                                <div>
+                                    <div style="font-weight: 700; font-size: 14px;">${info.full}</div>
+                                    <div style="font-size: 11px; color: #777;">${info.dayName}${d.time ? ' · ' + escapeHtml(d.time) : ''}</div>
+                                </div>
+                            </div>
+                            <div class="diary-font-apply diary-content" style="line-height: 1.7; color: #222;">${escapeHtml(d.content)}</div>
+                            ${(d.images && d.images.length) ? `
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;">
+                                    ${d.images.map(img => `<img src="${img}" style="width: 100%; border-radius: 8px; object-fit: cover;">`).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            `;
+            window.print();
+        }
+
+        // 11. Google Drive 연동 (GIS OAuth + Drive REST API v3)
+        function loadGDriveConfig() {
+            try {
+                const raw = localStorage.getItem(GDRIVE_CONFIG_KEY);
+                if (raw) gdriveConfig = { ...gdriveConfig, ...JSON.parse(raw) };
+            } catch (e) {}
+        }
+
+        function persistGDriveConfig() {
+            try { localStorage.setItem(GDRIVE_CONFIG_KEY, JSON.stringify(gdriveConfig)); } catch (e) {}
+        }
+
+        function isGDriveTokenValid() {
+            return Boolean(gdriveConfig.accessToken && Date.now() < (gdriveConfig.tokenExpiresAt || 0));
+        }
+
+        function populateGDriveInputs() {
+            document.getElementById('gdriveClientIdInput').value = gdriveConfig.clientId || '';
+            document.getElementById('gdriveFilenameInput').value = gdriveConfig.filename || 'haema_diary_backup.json';
+            document.getElementById('gdriveAutoSyncInput').checked = gdriveConfig.autoSync !== false;
+            const box = document.getElementById('cloudDiagnosticBox');
+            if (isGDriveTokenValid()) {
+                showDiagnostic('Google Drive에 연결되어 있습니다.', 'success');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function importGDriveClientJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const info = data.web || data.installed;
+                    if (!info || !info.client_id) {
+                        return showDiagnostic('올바른 Google OAuth JSON 파일이 아닙니다.', 'error');
+                    }
+                    document.getElementById('gdriveClientIdInput').value = info.client_id;
+                    saveGDriveInputsToConfig();
+                    if (data.installed && !data.web) {
+                        showDiagnostic('Client ID는 자동 입력되었지만, "데스크톱 앱" 유형입니다. 웹/핸드폰 브라우저에서 로그인하려면 Google Cloud Console에서 "웹 애플리케이션" 유형으로 새로 발급받아야 합니다.', 'error');
+                    } else {
+                        showDiagnostic('웹 애플리케이션 Client ID가 자동 입력되었습니다! 아래 로그인 버튼을 눌러주세요.', 'success');
+                    }
+                } catch (err) {
+                    showDiagnostic('JSON 파일을 읽는 중 오류가 발생했습니다.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function saveGDriveInputsToConfig() {
+            gdriveConfig.clientId = document.getElementById('gdriveClientIdInput').value.trim();
+            gdriveConfig.filename = document.getElementById('gdriveFilenameInput').value.trim() || 'haema_diary_backup.json';
+            gdriveConfig.autoSync = document.getElementById('gdriveAutoSyncInput').checked;
+            persistGDriveConfig();
+            updateCloudStatusUI();
+        }
+
+        function updateCloudStatusUI(state = null) {
+            const dot = document.getElementById('cloudStatusDot');
+            const text = document.getElementById('cloudStatusText');
+            dot.classList.remove('bg-stone-400', 'bg-blue-500', 'bg-amber-500', 'bg-rose-500', 'animate-pulse');
+
+            if (state === 'syncing') { dot.classList.add('bg-amber-500', 'animate-pulse'); text.textContent = '저장중'; return; }
+            if (state === 'error') { dot.classList.add('bg-rose-500'); text.textContent = '오류'; return; }
+            if (isGDriveTokenValid()) { dot.classList.add('bg-blue-500'); text.textContent = 'Drive 연결됨'; }
+            else { dot.classList.add('bg-stone-400'); text.textContent = 'Google Drive'; }
+        }
+
+        function connectGoogleDrive() {
+            saveGDriveInputsToConfig();
+            if (!gdriveConfig.clientId) {
+                return showDiagnostic('Google OAuth Client ID를 먼저 입력해주세요.', 'error');
+            }
+            if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
+                return showDiagnostic('Google 로그인 스크립트를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해주세요.', 'error');
+            }
+
+            try {
+                tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: gdriveConfig.clientId,
+                    scope: GDRIVE_SCOPE,
+                    callback: (resp) => {
+                        if (resp.error) {
+                            showDiagnostic(`로그인 실패: ${resp.error_description || resp.error}`, 'error');
+                            updateCloudStatusUI('error');
+                            return;
+                        }
+                        gdriveConfig.accessToken = resp.access_token;
+                        gdriveConfig.tokenExpiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
+                        persistGDriveConfig();
+                        updateCloudStatusUI();
+                        showDiagnostic('Google Drive 연결 성공! 이제 바로 백업/복원이 가능합니다.', 'success');
+                        showToast('Google Drive에 연결되었습니다.');
+                    }
+                });
+                tokenClient.requestAccessToken({ prompt: 'consent' });
+            } catch (err) {
+                showDiagnostic(`초기화 오류: ${err.message}`, 'error');
+            }
+        }
+
+        async function gdriveFetch(url, options = {}) {
+            if (!isGDriveTokenValid()) {
+                throw new Error('Google 로그인이 만료되었거나 연동되지 않았습니다. 다시 로그인해주세요.');
+            }
+            const headers = { ...(options.headers || {}), Authorization: `Bearer ${gdriveConfig.accessToken}` };
+            const res = await fetch(url, { ...options, headers });
+            if (res.status === 401) {
+                gdriveConfig.accessToken = '';
+                gdriveConfig.tokenExpiresAt = 0;
+                persistGDriveConfig();
+                updateCloudStatusUI('error');
+                throw new Error('인증이 만료되었습니다. [Google 계정으로 로그인]을 다시 눌러주세요.');
+            }
+            if (!res.ok) {
+                let msg = `HTTP ${res.status}`;
+                try {
+                    const errJson = await res.json();
+                    if (errJson.error && errJson.error.message) msg = errJson.error.message;
+                } catch (e) {}
+                throw new Error(msg);
+            }
+            return res;
+        }
+
+        async function findGDriveBackupFile(fileName) {
+            const q = encodeURIComponent(`name='${fileName.replace(/'/g, "\\'")}' and trashed=false`);
+            const res = await gdriveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`);
+            const data = await res.json();
+            return (data.files && data.files.length > 0) ? data.files[0] : null;
+        }
+
+        async function syncUploadToGDrive(isAuto = false) {
+            if (!isAuto) saveGDriveInputsToConfig();
+            if (!isGDriveTokenValid()) {
+                if (!isAuto) showDiagnostic('먼저 [Google 계정으로 로그인 및 연동]을 진행해주세요.', 'error');
+                return;
+            }
+            updateCloudStatusUI('syncing');
+            if (!isAuto) showDiagnostic('Google Drive에 일기를 저장하는 중입니다...', 'info');
+
+            try {
+                const fileName = gdriveConfig.filename || 'haema_diary_backup.json';
+                const existing = await findGDriveBackupFile(fileName);
+
+                const metadata = { name: fileName, mimeType: 'application/json' };
+                const boundary = 'haema_boundary_' + Date.now();
+                const body = [
+                    `--${boundary}`,
+                    'Content-Type: application/json; charset=UTF-8',
+                    '',
+                    JSON.stringify(metadata),
+                    `--${boundary}`,
+                    'Content-Type: application/json; charset=UTF-8',
+                    '',
+                    JSON.stringify(diaries, null, 2),
+                    `--${boundary}--`
+                ].join('\r\n');
+
+                const uploadUrl = existing
+                    ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
+                    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+                const method = existing ? 'PATCH' : 'POST';
+
+                await gdriveFetch(uploadUrl, {
+                    method,
+                    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+                    body
+                });
+
+                gdriveConfig.lastSyncedAt = Date.now();
+                persistGDriveConfig();
+                updateCloudStatusUI();
+                if (!isAuto) {
+                    showDiagnostic(`Google Drive에 "${fileName}" 파일로 백업되었습니다.`, 'success');
+                    showToast('Google Drive에 저장되었습니다.');
+                }
+            } catch (err) {
+                updateCloudStatusUI('error');
+                if (!isAuto) showDiagnostic(`백업 실패: ${err.message}`, 'error');
+                else showToast('Drive 자동 저장 실패 (설정에서 로그인 확인)');
+            }
+        }
+
+        async function syncDownloadFromGDrive() {
+            saveGDriveInputsToConfig();
+            if (!isGDriveTokenValid()) {
+                return showDiagnostic('먼저 [Google 계정으로 로그인 및 연동]을 진행해주세요.', 'error');
+            }
+            updateCloudStatusUI('syncing');
+            showDiagnostic('Google Drive에서 백업 파일을 찾는 중입니다...', 'info');
+
+            try {
+                const fileName = gdriveConfig.filename || 'haema_diary_backup.json';
+                const file = await findGDriveBackupFile(fileName);
+                if (!file) {
+                    updateCloudStatusUI();
+                    return showDiagnostic(`Google Drive에서 "${fileName}" 파일을 찾을 수 없습니다.`, 'error');
+                }
+
+                const res = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
+                const imported = await res.json();
+                if (!Array.isArray(imported)) throw new Error('올바른 일기 백업 형식이 아닙니다.');
+
+                const addedCount = mergeDiaries(imported);
+                saveToStorage(false);
+                updateCloudStatusUI();
+                showDiagnostic(`복원 완료! ${addedCount}개의 새/최신 일기를 반영했습니다.`, 'success');
+                showToast(`Drive에서 ${addedCount}개의 일기를 복원했습니다.`);
+            } catch (err) {
+                updateCloudStatusUI('error');
+                showDiagnostic(`복원 실패: ${err.message}`, 'error');
+            }
+        }
+
+        function mergeDiaries(imported) {
+            const existingIds = new Set(diaries.map(d => d.id));
+            let addedCount = 0;
+            imported.forEach(item => {
+                if (item.date && (item.content || item.title)) {
+                    const normalized = {
+                        id: item.id || ('diary-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+                        date: item.date,
+                        mood: mapLegacyMood(item.mood),
+                        time: item.time || '',
+                        content: item.content || item.title,
+                        images: Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []),
+                        photoRatio: item.photoRatio || '1:1',
+                        updatedAt: item.updatedAt || Date.now()
+                    };
+                    if (!existingIds.has(normalized.id)) {
+                        diaries.push(normalized);
+                        existingIds.add(normalized.id);
+                        addedCount++;
+                    } else {
+                        const idx = diaries.findIndex(d => d.id === normalized.id);
+                        if (idx !== -1 && normalized.updatedAt > (diaries[idx].updatedAt || 0)) {
+                            diaries[idx] = normalized;
+                            addedCount++;
+                        }
+                    }
+                }
+            });
+            return addedCount;
+        }
+
+        function showDiagnostic(msg, type = 'info') {
+            const box = document.getElementById('cloudDiagnosticBox');
+            box.textContent = msg;
+            box.className = 'p-3 rounded-xl text-xs leading-relaxed border';
+            if (type === 'success') box.classList.add('bg-blue-50', 'dark:bg-blue-950/40', 'border-blue-200', 'dark:border-blue-800', 'text-blue-800', 'dark:text-blue-200');
+            else if (type === 'error') box.classList.add('bg-rose-50', 'dark:bg-rose-950/40', 'border-rose-200', 'dark:border-rose-800', 'text-rose-800', 'dark:text-rose-200');
+            else box.classList.add('bg-stone-100', 'dark:bg-stone-800', 'border-stone-200', 'dark:border-stone-700', 'text-stone-700', 'dark:text-stone-300');
+            box.classList.remove('hidden');
+        }
+
+        function exportToTxt() {
+            if (!diaries.length) return showToast('내보낼 일기가 없습니다.');
+            const sorted = [...diaries].sort((a, b) => b.date.localeCompare(a.date));
+            const text = sorted.map(d => {
+                const info = formatDateKorean(d.date);
+                const em = EMOTIONS.find(e => e.id === d.mood) || EMOTIONS[0];
+                return `=== ${info.full} (${info.dayName}) | 기분: ${em.label} ===\n${d.content}\n`;
+            }).join('\n');
+            downloadFile(text, `해마일기_${getTodayString()}.txt`, 'text/plain;charset=utf-8');
+        }
+
+        function exportToJson() {
+            if (!diaries.length) return showToast('백업할 일기가 없습니다.');
+            downloadFile(JSON.stringify(diaries, null, 2), `해마일기_백업_${getTodayString()}.json`, 'application/json');
+        }
+
+        function importFromJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) throw new Error();
+                    const added = mergeDiaries(imported);
+                    saveToStorage(true);
+                    showToast(`${added}개의 일기를 복원했습니다.`);
+                } catch (err) {
+                    showToast('올바른 JSON 백업 파일이 아닙니다.');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function openLightbox(src) {
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('lightboxModal').classList.remove('hidden');
+        }
+        function closeLightbox() {
+            document.getElementById('lightboxModal').classList.add('hidden');
+        }
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('opacity-0');
+            setTimeout(() => t.classList.add('opacity-0'), 2600);
+        }
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
