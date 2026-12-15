@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#121212">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" id="themeColorMeta" content="#FAF8F5">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="해마 일기">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#FAF8F5">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23FFD43B'/><circle cx='35' cy='42' r='6' fill='%233B2314'/><circle cx='65' cy='42' r='6' fill='%233B2314'/><path d='M35 62 Q50 76 65 62' stroke='%233B2314' stroke-width='6' fill='none' stroke-linecap='round'/></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23FFD43B'/><circle cx='35' cy='42' r='6' fill='%233B2314'/><circle cx='65' cy='42' r='6' fill='%233B2314'/><path d='M35 62 Q50 76 65 62' stroke='%233B2314' stroke-width='6' fill='none' stroke-linecap='round'/></svg>">
     <title>해마 일기 (HAEMA) - Google Drive 연동</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -512,7 +512,6 @@
         const MONTHS_SHORT = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
         const DAYS_KO = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
 
-        // 유토이미지 3D 클레이 이모지 시리즈(22725695) 스타일 기반 9종 표정
         const EMOTIONS = [
             { id: 'thumbsup', label: '최고' },
             { id: 'love', label: '설렘' },
@@ -559,7 +558,6 @@
         };
         let tokenClient = null;
 
-        // 1. 무선형 3D 클레이 이모지 SVG 생성기
         let svgUidCounter = 0;
         function getEmotionSvg(emotionId, size = 40) {
             const uid = 'em' + (++svgUidCounter);
@@ -707,7 +705,6 @@
             </svg>`;
         }
 
-        // 2. 초기화
         window.addEventListener('DOMContentLoaded', () => {
             initTheme();
             initFont();
@@ -718,15 +715,22 @@
             updateCloudStatusUI();
         });
 
+        function applyThemeColorMeta(isDark) {
+            const meta = document.getElementById('themeColorMeta');
+            if (meta) meta.setAttribute('content', isDark ? '#171614' : '#FAF8F5');
+        }
+
         function initTheme() {
             let saved = null;
             try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
-            if (saved === 'dark') document.documentElement.classList.add('dark');
-            else document.documentElement.classList.remove('dark');
+            const isDark = saved === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            applyThemeColorMeta(isDark);
         }
 
         function toggleTheme() {
             const isDark = document.documentElement.classList.toggle('dark');
+            applyThemeColorMeta(isDark);
             try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
         }
 
@@ -749,7 +753,6 @@
             }
         }
 
-        // 3. 데이터 로드 & 호환성 매핑
         function loadDiaries() {
             try {
                 let raw = localStorage.getItem(STORAGE_KEY);
@@ -822,7 +825,6 @@
             };
         }
 
-        // 4. 메인 화면 & 달력 & 스와이프 & 연도/월 선택
         function toggleMainSubView() {
             if (mainSubView === 'calendar') {
                 mainSubView = 'timeline';
@@ -987,7 +989,6 @@
             grid.innerHTML = cells.join('');
         }
 
-        // 5. 타임라인 목록 렌더링
         function renderTimeline() {
             const listEl = document.getElementById('timelineList');
             const emptyEl = document.getElementById('timelineEmpty');
@@ -1032,7 +1033,6 @@
             }).join('');
         }
 
-        // 6. 감정 선택 플로우
         function startNewDiaryFlow() {
             openMoodPicker(getTodayString());
         }
@@ -1087,7 +1087,6 @@
             openMoodPicker(editorState.date, 'keep');
         }
 
-        // 7. 일기 작성/수정 뷰
         function openEditorView(id) {
             const target = diaries.find(d => d.id === id);
             if (!target) return;
@@ -1253,7 +1252,6 @@
             else renderTimeline();
         }
 
-        // 8. 상세 보기 & 삭제
         function openDetailModal(id) {
             const d = diaries.find(x => x.id === id);
             if (!d) return;
@@ -1300,7 +1298,6 @@
             document.getElementById('deleteModal').classList.add('hidden');
         }
 
-        // 9. 설정 화면 제어
         function openSettingsView(sub = 'menu') {
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('settingsView').classList.remove('hidden');
@@ -1362,7 +1359,6 @@
             }).join('');
         }
 
-        // 10. PDF 저장
         function exportToPdf() {
             const scope = document.getElementById('pdfScopeSelect').value;
             let targets = [...diaries].sort((a, b) => a.date.localeCompare(b.date));
@@ -1402,7 +1398,6 @@
             window.print();
         }
 
-        // 11. Google Drive 연동 (GIS OAuth + Drive REST API v3)
         function loadGDriveConfig() {
             try {
                 const raw = localStorage.getItem(GDRIVE_CONFIG_KEY);
@@ -1730,9 +1725,9 @@
         }
     </script>
     <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
-  }
-</script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js');
+        }
+    </script>
 </body>
 </html>
