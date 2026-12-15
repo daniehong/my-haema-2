@@ -7,11 +7,16 @@
   "background_color": "#121212",
   "theme_color": "#121212",
   "icons": [
-    {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%23FFD54F'/%3E%3Ccircle cx='180' cy='210' r='28' fill='%23222'/%3E%3Ccircle cx='332' cy='210' r='28' fill='%23222'/%3E%3Cpath d='M170 300 Q256 370 342 300' stroke='%23222' stroke-width='26' fill='none' stroke-linecap='round'/%3E%3C/svg%3E",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+  {
+    "src": "./icon-192.png",
+    "sizes": "192x192",
+    "type": "image/png",
+    "purpose": "any"
+  },
+  {
+    "src": "./icon-512.png",
+    "sizes": "512x512",
+    "type": "image/png",
+    "purpose": "any maskable"
+  }
+]
