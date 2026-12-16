@@ -668,6 +668,10 @@
     <script>
         const STORAGE_KEY = 'haema_diary_entries_v1';
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
+        const DIARY_META_KEY = 'haema_diary_meta_v1';
+        const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
+        const DIARY_IMAGE_MAX_SIZE = 900;
+        const DIARY_IMAGE_QUALITY = 0.75;
         const THEME_KEY = 'haema_diary_theme_v1';
         const FONT_KEY = 'haema_diary_font_v2';
         const GDRIVE_CONFIG_KEY = 'haema_diary_gdrive_config_v1';
@@ -889,15 +893,20 @@
         const EXIT_WINDOW_MS = 2300;
         let exitConfirmArmed = false;
         let exitConfirmTimer = null;
+        let guardTrusted = false;
         let navStack = [{ view: 'calendar', diaryId: null, modal: null }];
         let editorInitialSnapshot = null;
 
         function hasNavGuard() {
             try { return !!(history.state && history.state.haemaGuard); } catch (e) { return true; }
         }
-        function ensureRootGuard() {
-            if (exitConfirmArmed || hasNavGuard()) return;
-            try { history.pushState({ haemaGuard: true }, ''); } catch (e) {}
+        function ensureRootGuard(fromUserGesture = false) {
+            if (exitConfirmArmed) return;
+            if (hasNavGuard() && (!fromUserGesture || guardTrusted)) return;
+            try {
+                history.pushState({ haemaGuard: true, ts: Date.now() }, '');
+                guardTrusted = !!fromUserGesture;
+            } catch (e) {}
         }
         function disarmExit() {
             exitConfirmArmed = false;
@@ -928,7 +937,7 @@
                 searchQuery: frame.searchQuery || ''
             });
             disarmExit();
-            ensureRootGuard();
+            ensureRootGuard(true);
         }
 
         const NAV_OVERLAYS = ['lightboxModal', 'deleteModal', 'monthPickerModal', 'detailModal'];
@@ -1061,7 +1070,10 @@
             const top = getTopNav();
             if (top.view === 'editor' && !top.modal && isEditorDirty()) {
                 document.getElementById('editorDiscardModal').classList.remove('hidden');
-                if (fromPopstate) ensureRootGuard();
+                if (fromPopstate) {
+                    guardTrusted = false;
+                    ensureRootGuard(false);
+                }
                 return true;
             }
             const popped = navStack.pop();
@@ -1073,7 +1085,7 @@
         function requestNavBack() {
             if (popNav(false)) {
                 disarmExit();
-                ensureRootGuard();
+                ensureRootGuard(true);
             }
         }
 
@@ -1084,12 +1096,15 @@
 
         function initBackNavigation() {
             try { history.replaceState({ haemaBase: true }, ''); } catch (e) {}
-            ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev =>
-                document.addEventListener(ev, ensureRootGuard, { passive: true, capture: true }));
+            ensureRootGuard(false);
+            const onUserGesture = () => ensureRootGuard(true);
+            ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev =>
+                document.addEventListener(ev, onUserGesture, { passive: true, capture: true }));
             window.addEventListener('popstate', () => {
+                guardTrusted = false;
                 if (popNav(true)) {
                     disarmExit();
-                    ensureRootGuard();
+                    ensureRootGuard(false);
                     return;
                 }
                 if (!exitConfirmArmed) {
@@ -1098,7 +1113,8 @@
                     clearTimeout(exitConfirmTimer);
                     exitConfirmTimer = setTimeout(() => {
                         exitConfirmArmed = false;
-                        ensureRootGuard();
+                        guardTrusted = false;
+                        ensureRootGuard(false);
                     }, EXIT_WINDOW_MS);
                 }
             });
@@ -1195,55 +1211,135 @@
             });
         }
 
-        function normalizeDiaryList(list) {
-            return list.map(d => ({
+        function computeCoverSig(images) {
+            if (!Array.isArray(images) || images.length === 0) return '';
+            const first = images[0];
+            if (typeof first !== 'string' || !first) return '';
+            return `${first.length}:${first.slice(-24)}`;
+        }
+
+        function computePhotosSig(images) {
+            if (!Array.isArray(images) || images.length === 0) return '';
+            return images.map(x => (typeof x === 'string' && x) ? `${x.length}:${x.slice(-12)}` : '').join('|');
+        }
+
+        function stripDiaryMeta(d, imagesOpt = null) {
+            const imgs = Array.isArray(imagesOpt) ? imagesOpt : (Array.isArray(d.images) ? d.images : null);
+            const photoCount = imgs ? imgs.length : (typeof d.photoCount === 'number' ? d.photoCount : 0);
+            const coverSig = imgs ? computeCoverSig(imgs) : (d.coverSig || '');
+            const photosSig = imgs ? computePhotosSig(imgs) : (d.photosSig || coverSig);
+            return {
                 id: d.id || ('diary-' + Date.now()),
                 date: d.date,
                 mood: mapLegacyMood(d.mood),
                 time: d.time || '',
                 content: d.content || (d.title ? `${d.title}\n\n${d.content || ''}` : ''),
-                images: Array.isArray(d.images) ? d.images : (d.image ? [d.image] : []),
+                photoCount,
+                coverSig,
+                photosSig,
                 pendingImageNames: Array.isArray(d.pendingImageNames) ? d.pendingImageNames : [],
                 photoRatio: d.photoRatio || '1:1',
                 updatedAt: d.updatedAt || Date.now()
-            }));
+            };
+        }
+
+        function normalizeDiaryList(list) {
+            return list.map(d => {
+                const imgs = Array.isArray(d.images) ? d.images : (d.image ? [d.image] : null);
+                return stripDiaryMeta(d, imgs);
+            });
+        }
+
+        async function getDiaryImages(id) {
+            if (!id) return [];
+            try {
+                const rec = await idbGet(DIARY_ENTRY_PREFIX + id);
+                if (rec && Array.isArray(rec.images)) return rec.images;
+            } catch (e) {}
+            const d = diaries.find(x => x.id === id);
+            return (d && Array.isArray(d.images)) ? d.images : [];
+        }
+
+        async function saveDiaryEntryRecord(id, images) {
+            if (!id) return;
+            const list = Array.isArray(images) ? images : [];
+            if (list.length === 0) {
+                try { await idbDelete(DIARY_ENTRY_PREFIX + id); } catch (e) {}
+            } else {
+                await idbSet(DIARY_ENTRY_PREFIX + id, { id, images: list });
+            }
+        }
+
+        async function deleteDiaryEntryRecord(id) {
+            if (!id) return;
+            try { await idbDelete(DIARY_ENTRY_PREFIX + id); } catch (e) {}
+        }
+
+        async function migrateLegacyEntriesToSplit(rawList) {
+            const metaList = [];
+            for (const item of rawList) {
+                const id = item.id || ('diary-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+                const imgs = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []);
+                if (imgs.length > 0) {
+                    try { await saveDiaryEntryRecord(id, imgs); } catch (e) {}
+                }
+                metaList.push(stripDiaryMeta({ ...item, id }, imgs));
+            }
+            return metaList;
         }
 
         async function loadDiaries() {
             try {
-                let idbList = null;
+                let metaList = null;
                 try {
-                    const stored = await idbGet(STORAGE_KEY);
-                    if (Array.isArray(stored)) idbList = stored;
+                    const storedMeta = await idbGet(DIARY_META_KEY);
+                    if (Array.isArray(storedMeta)) metaList = storedMeta;
                 } catch (e) {}
 
-                if (idbList !== null) {
-                    diaries = normalizeDiaryList(idbList);
+                if (metaList !== null) {
+                    diaries = normalizeDiaryList(metaList);
                     loadThumbIndex();
                     return;
                 }
 
-                // 기존 localStorage 데이터가 있으면 IndexedDB로 자동 이전
+                // 기존 통합 저장소(IndexedDB STORAGE_KEY) -> 일기별 분할 저장소로 자동 이전
+                let legacyIdbList = null;
+                try {
+                    const stored = await idbGet(STORAGE_KEY);
+                    if (Array.isArray(stored)) legacyIdbList = stored;
+                } catch (e) {}
+
+                if (legacyIdbList !== null) {
+                    diaries = await migrateLegacyEntriesToSplit(legacyIdbList);
+                    try {
+                        await idbSet(DIARY_META_KEY, diaries);
+                        idbDelete(STORAGE_KEY).catch(() => {});
+                    } catch (e) {}
+                    loadThumbIndex();
+                    return;
+                }
+
+                // 기존 localStorage 데이터가 있으면 IndexedDB 분할 저장소로 자동 이전
                 let raw = null;
                 try {
                     raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
                 } catch (e) {}
 
                 if (raw) {
-                    diaries = normalizeDiaryList(JSON.parse(raw));
-                    try { await idbSet(STORAGE_KEY, diaries); } catch (e) {}
+                    diaries = await migrateLegacyEntriesToSplit(JSON.parse(raw));
+                    try { await idbSet(DIARY_META_KEY, diaries); } catch (e) {}
+                    loadThumbIndex();
                 } else {
                     const today = getTodayString();
-                    diaries = [{
+                    diaries = [stripDiaryMeta({
                         id: 'sample-1',
                         date: today,
                         mood: 'thumbsup',
                         time: '',
                         content: 'IM혜민체와 귀여운 3D 감정 이모지로 새로워진 하루기록!\n\n달력을 좌우로 스와이프하거나 상단 날짜를 눌러 원하는 월로 바로 이동할 수 있고, 설정에서 Google Drive를 연동하면 일기가 자동으로 내 구글 드라이브에 백업됩니다.',
-                        images: [],
                         photoRatio: '1:1',
                         updatedAt: Date.now()
-                    }];
+                    }, [])];
                     await saveToStorage(false);
                 }
             } catch (e) {
@@ -1264,12 +1360,14 @@
             return map[key] || 'thumbsup';
         }
 
-        async function saveToStorage(triggerCloudSync = true) {
+        async function saveMetaOnly(triggerCloudSync = false) {
+            const metaList = diaries.map(d => stripDiaryMeta(d));
+            diaries = metaList;
             try {
-                await idbSet(STORAGE_KEY, diaries);
+                await idbSet(DIARY_META_KEY, metaList);
             } catch (e) {
                 try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(diaries));
+                    localStorage.setItem(DIARY_META_KEY, JSON.stringify(metaList));
                 } catch (err) {
                     showToast('저장 공간이 부족합니다.');
                 }
@@ -1277,6 +1375,10 @@
             if (triggerCloudSync && isGDriveTokenValid() && gdriveConfig.autoSync) {
                 syncUploadToGDrive(true);
             }
+        }
+
+        async function saveToStorage(triggerCloudSync = true) {
+            await saveMetaOnly(triggerCloudSync);
         }
 
         function getTodayString() {
@@ -1614,14 +1716,21 @@
             const firstDay = new Date(y, m, 1).getDay();
             const daysInMonth = new Date(y, m + 1, 0).getDate();
             const todayStr = getTodayString();
+            const monthPrefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
+            const monthMap = new Map();
+            for (const d of diaries) {
+                if (d.date && d.date.startsWith(monthPrefix) && !monthMap.has(d.date)) {
+                    monthMap.set(d.date, d);
+                }
+            }
 
             const cells = [];
             for (let i = 0; i < firstDay; i++) cells.push('<div></div>');
 
             for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dateStr = `${monthPrefix}${String(day).padStart(2, '0')}`;
                 const dayOfWeek = (firstDay + day - 1) % 7;
-                const entry = diaries.find(d => d.date === dateStr);
+                const entry = monthMap.get(dateStr);
 
                 if (entry) {
                     cells.push(`
@@ -1672,12 +1781,12 @@
             updateTodayBtn();
         }
 
-        // 5. 타임라인 목록 렌더링 (12개씩 자동 무한 스크롤 + 960px WebP/JPEG 썸네일 + 700px 지연 로딩 + 40MB 상한)
-        const THUMB_INDEX_KEY = 'haema_diary_thumbs_v4_idx';
-        const THUMB_ITEM_PREFIX = 'haema_thumb_v4:';
-        const TIMELINE_THUMB_MAX = 960;
-        const TIMELINE_THUMB_WEBP_QUALITY = 0.84;
-        const TIMELINE_THUMB_JPEG_QUALITY = 0.85;
+        // 5. 타임라인 목록 렌더링 (12개씩 자동 무한 스크롤 + 640px WebP/JPEG 썸네일 + 700px 지연 로딩 + 40MB 상한)
+        const THUMB_INDEX_KEY = 'haema_diary_thumbs_v5_idx';
+        const THUMB_ITEM_PREFIX = 'haema_thumb_v5:';
+        const TIMELINE_THUMB_MAX = 640;
+        const TIMELINE_THUMB_WEBP_QUALITY = 0.80;
+        const TIMELINE_THUMB_JPEG_QUALITY = 0.80;
         const TIMELINE_THUMB_CACHE_MAX_BYTES = 40 * 1024 * 1024;
         const thumbPendingJobs = new Map();
         let thumbIndex = {};
@@ -1685,9 +1794,11 @@
         let thumbIndexSaveTimer = null;
 
         function thumbBaseKeyFor(item) {
-            const raw = item && item.images && item.images[0];
+            if (!item) return null;
+            if (item.coverSig) return `${item.id}:${item.coverSig}:${TIMELINE_THUMB_MAX}`;
+            const raw = item.images && item.images[0];
             if (!raw || typeof raw !== 'string') return null;
-            return `${item.id}:${raw.length}:${raw.slice(-24)}:960`;
+            return `${item.id}:${raw.length}:${raw.slice(-24)}:${TIMELINE_THUMB_MAX}`;
         }
 
         function thumbCacheKey(baseKey, ext) {
@@ -1702,7 +1813,7 @@
                 if (stored && typeof stored === 'object') {
                     thumbIndex = stored;
                 }
-                for (const legacyKey of ['haema_diary_thumbs_v1', 'haema_diary_thumbs_v2', 'haema_diary_thumbs_v3']) {
+                for (const legacyKey of ['haema_diary_thumbs_v1', 'haema_diary_thumbs_v2', 'haema_diary_thumbs_v3', 'haema_diary_thumbs_v4_idx']) {
                     idbDelete(legacyKey).catch(() => {});
                 }
             } catch (e) {}
@@ -1716,6 +1827,20 @@
                     await idbSet(THUMB_INDEX_KEY, thumbIndex);
                 } catch (e) {}
             }, 800);
+        }
+
+        function purgeThumbsForDiary(diaryId, keepBaseKey = null) {
+            if (!diaryId) return;
+            const prefix = diaryId + ':';
+            let changed = false;
+            for (const k of Object.keys(thumbIndex)) {
+                if (k.startsWith(prefix) && (!keepBaseKey || !k.startsWith(keepBaseKey + '.'))) {
+                    delete thumbIndex[k];
+                    idbDelete(THUMB_ITEM_PREFIX + k).catch(() => {});
+                    changed = true;
+                }
+            }
+            if (changed) scheduleThumbIndexSave();
         }
 
         async function enforceThumbCacheLimit() {
@@ -1786,8 +1911,7 @@
 
         async function loadOrBuildTimelineThumb(item) {
             const baseKey = thumbBaseKeyFor(item);
-            const raw = item && item.images && item.images[0];
-            if (!baseKey || !raw) return { src: '', isObjectUrl: false };
+            if (!baseKey) return { src: '', isObjectUrl: false };
 
             if (!thumbIndexLoaded) await loadThumbIndex();
             const existingKey = findIndexedThumbKey(baseKey);
@@ -1807,8 +1931,12 @@
                 if (res && res.blob instanceof Blob) {
                     return { src: URL.createObjectURL(res.blob), isObjectUrl: true, mime: res.mime, ext: res.ext };
                 }
-                return { src: raw, isObjectUrl: false };
+                return { src: '', isObjectUrl: false };
             }
+
+            const imgs = (item.images && item.images.length) ? item.images : await getDiaryImages(item.id);
+            const raw = imgs[0];
+            if (!raw) return { src: '', isObjectUrl: false };
 
             const job = makeTimelineThumbBlob(raw).then(async (res) => {
                 thumbPendingJobs.delete(baseKey);
@@ -1897,8 +2025,9 @@
         function timelineItemHtml(d, idx) {
             const info = formatDateKorean(d.date);
             const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
-            const hasImg = d.images && d.images.length > 0;
-            const extraCount = hasImg && d.images.length > 1 ? d.images.length - 1 : 0;
+            const imgCount = typeof d.photoCount === 'number' ? d.photoCount : (d.images ? d.images.length : 0);
+            const hasImg = imgCount > 0;
+            const extraCount = hasImg && imgCount > 1 ? imgCount - 1 : 0;
             return `
                 <article onclick="openDetailModal('${d.id}')" class="py-4 cursor-pointer hover:bg-stone-100/50 dark:hover:bg-stone-800/30 px-2 -mx-2 rounded-xl transition">
                     <div class="flex items-start gap-3">
@@ -1949,7 +2078,7 @@
                     else {
                         const idx = Number(img.getAttribute('data-tl-idx'));
                         const item = timelineState.items[idx];
-                        if (item && item.images && item.images[0]) {
+                        if (item && thumbBaseKeyFor(item)) {
                             loadOrBuildTimelineThumb(item).then((res) => {
                                 if (img.isConnected && res && res.src) applyTimelineImgResult(img, res);
                             });
@@ -2103,15 +2232,16 @@
         }
 
         // 7. 일기 작성/수정 뷰
-        function openEditorView(id) {
+        async function openEditorView(id) {
             const target = diaries.find(d => d.id === id);
             if (!target) return;
+            const imgs = await getDiaryImages(target.id);
             editorState = {
                 id: target.id,
                 date: target.date,
                 mood: target.mood,
                 time: target.time || '',
-                images: [...(target.images || [])],
+                images: [...imgs],
                 photoRatio: target.photoRatio || '1:1',
                 content: target.content
             };
@@ -2119,8 +2249,8 @@
                 content: (target.content || '').trim(),
                 mood: target.mood,
                 date: target.date,
-                imagesLen: (target.images || []).length,
-                images: [...(target.images || [])]
+                imagesLen: imgs.length,
+                images: [...imgs]
             };
             pushNavFrame({ view: 'editor', diaryId: target.id, modal: null });
             document.getElementById('mainView').classList.add('hidden');
@@ -2173,37 +2303,19 @@
             renderEditorImages();
         }
 
-        function handleEditorImages(event) {
+        async function handleEditorImages(event) {
             const files = Array.from(event.target.files || []);
+            event.target.value = '';
             if (!files.length) return;
             const remaining = 10 - editorState.images.length;
             if (remaining <= 0) return showToast('사진은 최대 10장까지 첨부할 수 있습니다.');
-            files.slice(0, remaining).forEach(file => {
-                const reader = new FileReader();
-                reader.onload = e => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        const MAX_SIZE = 1080;
-                        let w = img.width, h = img.height;
-                        if (w > MAX_SIZE || h > MAX_SIZE) {
-                            if (w >= h) { h = Math.round((h * MAX_SIZE) / w); w = MAX_SIZE; }
-                            else { w = Math.round((w * MAX_SIZE) / h); h = MAX_SIZE; }
-                        }
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.imageSmoothingEnabled = true;
-                        ctx.imageSmoothingQuality = 'high';
-                        ctx.drawImage(img, 0, 0, w, h);
-                        editorState.images.push(canvas.toDataURL('image/jpeg', 0.85));
-                        renderEditorImages();
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-            event.target.value = '';
+            for (const file of files.slice(0, remaining)) {
+                try {
+                    const compressed = await compressImageFile(file, DIARY_IMAGE_MAX_SIZE, DIARY_IMAGE_QUALITY);
+                    editorState.images.push(compressed);
+                    renderEditorImages();
+                } catch (e) {}
+            }
         }
 
         function removeEditorImage(idx) {
@@ -2249,39 +2361,43 @@
             document.getElementById('mainView').classList.remove('hidden');
         }
 
-        function saveCurrentDiary() {
+        async function saveCurrentDiary() {
             editorInitialSnapshot = null;
             const content = document.getElementById('editorContentInput').value.trim();
-            if (!content && editorState.images.length === 0) return showToast('일기 내용을 입력해주세요.');
-            if (editorState.id) {
-                const idx = diaries.findIndex(d => d.id === editorState.id);
+            const imgs = Array.isArray(editorState.images) ? [...editorState.images] : [];
+            if (!content && imgs.length === 0) return showToast('일기 내용을 입력해주세요.');
+            let targetId = editorState.id;
+            if (targetId) {
+                const idx = diaries.findIndex(d => d.id === targetId);
                 if (idx !== -1) {
-                    diaries[idx] = {
+                    diaries[idx] = stripDiaryMeta({
                         ...diaries[idx],
                         date: editorState.date,
                         mood: editorState.mood,
                         time: editorState.time,
                         content,
-                        images: editorState.images,
                         photoRatio: editorState.photoRatio,
                         updatedAt: Date.now()
-                    };
+                    }, imgs);
                 }
                 showToast('일기가 수정되었습니다.');
             } else {
-                diaries.push({
-                    id: 'diary-' + Date.now(),
+                targetId = 'diary-' + Date.now();
+                diaries.push(stripDiaryMeta({
+                    id: targetId,
                     date: editorState.date,
                     mood: editorState.mood,
                     time: editorState.time,
                     content,
-                    images: editorState.images,
                     photoRatio: editorState.photoRatio,
                     updatedAt: Date.now()
-                });
+                }, imgs));
                 showToast('일기가 저장되었습니다.');
             }
-            saveToStorage(true);
+            try { await saveDiaryEntryRecord(targetId, imgs); } catch (e) {}
+            const savedMeta = diaries.find(d => d.id === targetId);
+            purgeThumbsForDiary(targetId, savedMeta ? thumbBaseKeyFor(savedMeta) : null);
+            await saveMetaOnly(true);
             if (getTopNav().view === 'editor') {
                 navStack.pop();
                 if (getTopNav().modal === 'detail') navStack.pop();
@@ -2311,20 +2427,27 @@
 
             const imgsEl = document.getElementById('detailImages');
             const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
-            if (d.images && d.images.length) {
-                currentDetailImages = d.images.slice();
-                const n = d.images.length;
-                imgsEl.className = 'relative';
-                imgsEl.innerHTML = `<div id="detailTrack" class="flex gap-2 overflow-x-auto snap-x snap-mandatory no-sb rounded-xl">${
-                    d.images.map((src, i) => `<img src="${src}" onclick="openLightbox(${i})" class="shrink-0 w-full snap-center ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">`).join('')
-                }</div>` + (n > 1 ? `<div id="detailCount" class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${n}</div>` : '');
-                const track = document.getElementById('detailTrack');
-                track.onscroll = () => {
-                    const c = document.getElementById('detailCount');
-                    if (c) c.textContent = `${Math.round(track.scrollLeft / (track.clientWidth + 8)) + 1} / ${n}`;
-                };
-            } else {
-                imgsEl.innerHTML = '';
+            imgsEl.dataset.detailDiaryId = id;
+            imgsEl.innerHTML = '';
+            currentDetailImages = [];
+
+            const hasPhotos = (typeof d.photoCount === 'number' ? d.photoCount > 0 : (d.images && d.images.length > 0));
+            if (hasPhotos) {
+                getDiaryImages(d.id).then((imgs) => {
+                    if (imgsEl.dataset.detailDiaryId !== id) return;
+                    if (!imgs || !imgs.length) { imgsEl.innerHTML = ''; return; }
+                    currentDetailImages = imgs.slice();
+                    const n = imgs.length;
+                    imgsEl.className = 'relative';
+                    imgsEl.innerHTML = `<div id="detailTrack" class="flex gap-2 overflow-x-auto snap-x snap-mandatory no-sb rounded-xl">${
+                        imgs.map((src, i) => `<img src="${src}" onclick="openLightbox(${i})" class="shrink-0 w-full snap-center ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">`).join('')
+                    }</div>` + (n > 1 ? `<div id="detailCount" class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${n}</div>` : '');
+                    const track = document.getElementById('detailTrack');
+                    track.onscroll = () => {
+                        const c = document.getElementById('detailCount');
+                        if (c) c.textContent = `${Math.round(track.scrollLeft / (track.clientWidth + 8)) + 1} / ${n}`;
+                    };
+                });
             }
 
             document.getElementById('detailEditBtn').onclick = () => openEditorView(d.id);
@@ -2350,9 +2473,11 @@
         function confirmDelete(id) {
             const top = getTopNav();
             pushNavFrame({ view: top.view, diaryId: id, modal: 'delete' });
-            document.getElementById('confirmDeleteBtn').onclick = () => {
+            document.getElementById('confirmDeleteBtn').onclick = async () => {
                 diaries = diaries.filter(d => d.id !== id);
-                saveToStorage(false);
+                purgeThumbsForDiary(id);
+                await deleteDiaryEntryRecord(id);
+                await saveMetaOnly(false);
                 if (getTopNav().modal === 'delete') navStack.pop();
                 if (getTopNav().modal === 'detail') navStack.pop();
                 document.getElementById('deleteModal').classList.add('hidden');
@@ -2403,14 +2528,10 @@
 
         function openSettingsView(sub = 'menu') {
             settingsDirect = (sub !== 'menu');
-            pushNavFrame({ view: 'settings', diaryId: null, modal: null, settingsPage: 'menu' });
+            pushNavFrame({ view: 'settings', diaryId: null, modal: null, settingsPage: sub });
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('settingsView').classList.remove('hidden');
-            if (sub !== 'menu') {
-                openSettingsSub(sub);
-            } else {
-                renderSettingsSubDOM('menu');
-            }
+            renderSettingsSubDOM(sub);
         }
 
         function openSettingsSub(page) {
@@ -2452,7 +2573,7 @@
         }
 
         // 10. PDF 저장
-        function exportToPdf() {
+        async function exportToPdf() {
             const scope = document.getElementById('pdfScopeSelect').value;
             let targets = [...diaries].sort((a, b) => a.date.localeCompare(b.date));
             if (scope === 'currentMonth') {
@@ -2461,32 +2582,36 @@
             }
             if (!targets.length) return showToast('저장할 일기가 없습니다.');
 
+            const targetHtmlList = [];
+            for (const d of targets) {
+                const info = formatDateKorean(d.date);
+                const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                targetHtmlList.push(`
+                    <div style="padding: 16px 0; border-bottom: 1px dashed #ccc; page-break-inside: avoid;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                            ${getEmotionSvg(d.mood, 32)}
+                            <div>
+                                <div style="font-weight: 700; font-size: 14px;">${info.full}</div>
+                                <div style="font-size: 11px; color: #777;">${info.dayName}${d.time ? ' · ' + escapeHtml(d.time) : ''}</div>
+                            </div>
+                        </div>
+                        <div class="diary-font-apply diary-content" style="line-height: 1.7; color: #222;">${escapeHtml(d.content)}</div>
+                        ${imgs.length ? `
+                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;">
+                                ${imgs.map(img => `<img src="${img}" style="width: 100%; border-radius: 8px; object-fit: cover;">`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `);
+            }
+
             const printEl = document.getElementById('printView');
             printEl.innerHTML = `
                 <div style="border-bottom: 2px solid #222; padding-bottom: 12px; margin-bottom: 24px;">
                     <h1 style="font-size: 22px; font-weight: 700;">일기 기록집</h1>
                     <p style="font-size: 12px; color: #666; margin-top: 4px;">총 ${targets.length}편 · 출력일 ${getTodayString()}</p>
                 </div>
-                ${targets.map(d => {
-                    const info = formatDateKorean(d.date);
-                    return `
-                        <div style="padding: 16px 0; border-bottom: 1px dashed #ccc; page-break-inside: avoid;">
-                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                                ${getEmotionSvg(d.mood, 32)}
-                                <div>
-                                    <div style="font-weight: 700; font-size: 14px;">${info.full}</div>
-                                    <div style="font-size: 11px; color: #777;">${info.dayName}${d.time ? ' · ' + escapeHtml(d.time) : ''}</div>
-                                </div>
-                            </div>
-                            <div class="diary-font-apply diary-content" style="line-height: 1.7; color: #222;">${escapeHtml(d.content)}</div>
-                            ${(d.images && d.images.length) ? `
-                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;">
-                                    ${d.images.map(img => `<img src="${img}" style="width: 100%; border-radius: 8px; object-fit: cover;">`).join('')}
-                                </div>
-                            ` : ''}
-                        </div>
-                    `;
-                }).join('')}
+                ${targetHtmlList.join('')}
             `;
             window.print();
         }
@@ -2686,6 +2811,84 @@
             return (data.files && data.files.length > 0) ? data.files[0] : null;
         }
 
+        async function uploadJsonToGDrive(fileName, jsonString, onProgress = null) {
+            const existing = await findGDriveBackupFile(fileName, false);
+            const metadata = { name: fileName, mimeType: 'application/json' };
+            const jsonBlob = new Blob([jsonString], { type: 'application/json' });
+            const totalBytes = jsonBlob.size;
+
+            if (totalBytes <= 4 * 1024 * 1024) {
+                const boundary = 'haema_boundary_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const body = [
+                    `--${boundary}`,
+                    'Content-Type: application/json; charset=UTF-8',
+                    '',
+                    JSON.stringify(metadata),
+                    `--${boundary}`,
+                    'Content-Type: application/json; charset=UTF-8',
+                    '',
+                    jsonString,
+                    `--${boundary}--`
+                ].join('\r\n');
+
+                const uploadUrl = existing
+                    ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart&fields=id,name`
+                    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name';
+                const res = await gdriveFetch(uploadUrl, {
+                    method: existing ? 'PATCH' : 'POST',
+                    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+                    body
+                });
+                const uploaded = await res.json();
+                return { id: uploaded.id || (existing && existing.id), bytes: totalBytes };
+            } else {
+                const initUrl = existing
+                    ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=resumable&fields=id,name`
+                    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name';
+                const initRes = await gdriveFetch(initUrl, {
+                    method: existing ? 'PATCH' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json; charset=UTF-8',
+                        'X-Upload-Content-Type': 'application/json',
+                        'X-Upload-Content-Length': String(totalBytes)
+                    },
+                    body: JSON.stringify(metadata)
+                });
+                const sessionUri = initRes.headers.get('Location');
+                if (!sessionUri) throw new Error('대용량 업로드 세션을 시작하지 못했습니다.');
+
+                const chunkSize = 8 * 1024 * 1024;
+                let offset = 0;
+                let uploadedId = existing && existing.id;
+                while (offset < totalBytes) {
+                    const end = Math.min(offset + chunkSize, totalBytes);
+                    const chunk = jsonBlob.slice(offset, end);
+                    const chunkRes = await fetch(sessionUri, {
+                        method: 'PUT',
+                        headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}` },
+                        body: chunk
+                    });
+                    if (chunkRes.status !== 308 && !chunkRes.ok) {
+                        let errMsg = `HTTP ${chunkRes.status}`;
+                        try {
+                            const errJson = await chunkRes.json();
+                            if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
+                        } catch (e) {}
+                        throw new Error(errMsg);
+                    }
+                    if (chunkRes.ok) {
+                        try {
+                            const doneJson = await chunkRes.json();
+                            if (doneJson && doneJson.id) uploadedId = doneJson.id;
+                        } catch (e) {}
+                    }
+                    offset = end;
+                    if (onProgress) onProgress(Math.round((offset / totalBytes) * 100));
+                }
+                return { id: uploadedId, bytes: totalBytes };
+            }
+        }
+
         async function syncUploadToGDrive(isAuto = false) {
             if (!isAuto) saveGDriveInputsToConfig();
             if (!isGDriveTokenValid()) {
@@ -2693,91 +2896,174 @@
                 return;
             }
             updateCloudStatusUI('syncing');
-            if (!isAuto) showDiagnostic('Google Drive에 일기를 저장하는 중입니다...', 'info');
+            if (!isAuto) showDiagnostic('Google Drive에 일기를 분할 백업하는 중입니다...', 'info');
 
             try {
                 const fileName = getDatedBackupFilename(gdriveConfig.filename);
-                const existing = await findGDriveBackupFile(fileName, false);
-                const metadata = { name: fileName, mimeType: 'application/json' };
-                const jsonString = JSON.stringify(diaries);
-                const jsonBlob = new Blob([jsonString], { type: 'application/json' });
-                const totalBytes = jsonBlob.size;
+                const chunkPrefix = fileName.replace(/\.json$/i, '');
+                const photoDiaries = diaries.filter(d => (d.photoCount || 0) > 0);
+                const photoDiaryMap = new Map(photoDiaries.map(d => [d.id, d]));
+                const TARGET_CHUNK_BYTES = 4 * 1024 * 1024;
+                const TARGET_CHUNK_ENTRIES = 20;
 
-                if (totalBytes <= 4 * 1024 * 1024) {
-                    const boundary = 'haema_boundary_' + Date.now();
-                    const body = [
-                        `--${boundary}`,
-                        'Content-Type: application/json; charset=UTF-8',
-                        '',
-                        JSON.stringify(metadata),
-                        `--${boundary}`,
-                        'Content-Type: application/json; charset=UTF-8',
-                        '',
-                        jsonString,
-                        `--${boundary}--`
-                    ].join('\r\n');
+                const prevState = gdriveConfig.lastDriveState;
+                const canIncremental = Boolean(
+                    isAuto &&
+                    prevState &&
+                    prevState.manifestName === fileName &&
+                    Array.isArray(prevState.photoChunks)
+                );
 
-                    const uploadUrl = existing
-                        ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
-                        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-                    const method = existing ? 'PATCH' : 'POST';
+                const photoChunks = [];
+                let totalBytesUploaded = 0;
 
-                    await gdriveFetch(uploadUrl, {
-                        method,
-                        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-                        body
-                    });
-                } else {
-                    const initUrl = existing
-                        ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=resumable`
-                        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable';
-                    const initRes = await gdriveFetch(initUrl, {
-                        method: existing ? 'PATCH' : 'POST',
-                        headers: {
-                            'Content-Type': 'application/json; charset=UTF-8',
-                            'X-Upload-Content-Type': 'application/json',
-                            'X-Upload-Content-Length': String(totalBytes)
-                        },
-                        body: JSON.stringify(metadata)
-                    });
-                    const sessionUri = initRes.headers.get('Location');
-                    if (!sessionUri) throw new Error('대용량 업로드 세션을 시작하지 못했습니다.');
+                if (canIncremental) {
+                    const assignedIds = new Set();
+                    let maxChunkIdx = 0;
 
-                    const chunkSize = 8 * 1024 * 1024;
-                    let offset = 0;
-                    while (offset < totalBytes) {
-                        const end = Math.min(offset + chunkSize, totalBytes);
-                        const chunk = jsonBlob.slice(offset, end);
-                        const chunkRes = await fetch(sessionUri, {
-                            method: 'PUT',
-                            headers: {
-                                'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`
-                            },
-                            body: chunk
-                        });
-                        if (chunkRes.status !== 308 && !chunkRes.ok) {
-                            let errMsg = `HTTP ${chunkRes.status}`;
-                            try {
-                                const errJson = await chunkRes.json();
-                                if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
-                            } catch (e) {}
-                            throw new Error(errMsg);
+                    for (const prevChunk of prevState.photoChunks) {
+                        const match = prevChunk.name && prevChunk.name.match(/\.photos\.(\d+)\.json$/i);
+                        if (match) maxChunkIdx = Math.max(maxChunkIdx, Number(match[1]) || 0);
+
+                        const prevSigs = prevChunk.entrySigs || {};
+                        const prevIds = Object.keys(prevSigs);
+                        if (prevIds.length === 0) continue;
+
+                        let chunkDirty = false;
+                        const keptIds = [];
+                        for (const eid of prevIds) {
+                            const cur = photoDiaryMap.get(eid);
+                            if (!cur) {
+                                chunkDirty = true;
+                            } else {
+                                const curSig = cur.photosSig || cur.coverSig || '';
+                                if (curSig !== prevSigs[eid]) chunkDirty = true;
+                                keptIds.push(eid);
+                                assignedIds.add(eid);
+                            }
                         }
-                        offset = end;
-                        if (!isAuto) {
-                            const pct = Math.round((offset / totalBytes) * 100);
-                            showDiagnostic(`Google Drive 대용량 백업 중... (${pct}%)`, 'info');
+
+                        if (!chunkDirty) {
+                            photoChunks.push(prevChunk);
+                        } else if (keptIds.length > 0) {
+                            const updatedEntries = {};
+                            const updatedSigs = {};
+                            for (const eid of keptIds) {
+                                const imgs = await getDiaryImages(eid);
+                                if (imgs && imgs.length) {
+                                    updatedEntries[eid] = imgs;
+                                    updatedSigs[eid] = computePhotosSig(imgs);
+                                }
+                            }
+                            if (Object.keys(updatedEntries).length > 0) {
+                                const payload = JSON.stringify({ format: 'haema-photo-chunk-v1', entries: updatedEntries });
+                                const res = await uploadJsonToGDrive(prevChunk.name, payload);
+                                totalBytesUploaded += res.bytes;
+                                photoChunks.push({
+                                    name: prevChunk.name,
+                                    fileId: res.id,
+                                    count: Object.keys(updatedEntries).length,
+                                    entrySigs: updatedSigs
+                                });
+                            }
                         }
                     }
+
+                    const newPhotoDiaries = photoDiaries.filter(d => !assignedIds.has(d.id));
+                    let currentEntries = {};
+                    let currentSigs = {};
+                    let currentBytes = 0;
+                    let currentCount = 0;
+                    let chunkIndex = maxChunkIdx + 1;
+
+                    const flushNewChunk = async () => {
+                        if (currentCount === 0) return;
+                        const chunkName = `${chunkPrefix}.photos.${chunkIndex}.json`;
+                        const payload = JSON.stringify({ format: 'haema-photo-chunk-v1', entries: currentEntries });
+                        const res = await uploadJsonToGDrive(chunkName, payload);
+                        totalBytesUploaded += res.bytes;
+                        photoChunks.push({ name: chunkName, fileId: res.id, count: currentCount, entrySigs: currentSigs });
+                        currentEntries = {};
+                        currentSigs = {};
+                        currentBytes = 0;
+                        currentCount = 0;
+                        chunkIndex++;
+                    };
+
+                    for (const d of newPhotoDiaries) {
+                        const imgs = await getDiaryImages(d.id);
+                        if (!imgs || !imgs.length) continue;
+                        const estBytes = imgs.reduce((s, x) => s + (x ? x.length : 0), 0);
+                        if (currentCount > 0 && (currentBytes + estBytes > TARGET_CHUNK_BYTES || currentCount >= TARGET_CHUNK_ENTRIES)) {
+                            await flushNewChunk();
+                        }
+                        currentEntries[d.id] = imgs;
+                        currentSigs[d.id] = computePhotosSig(imgs);
+                        currentBytes += estBytes;
+                        currentCount++;
+                    }
+                    await flushNewChunk();
+                } else {
+                    let currentEntries = {};
+                    let currentSigs = {};
+                    let currentBytes = 0;
+                    let currentCount = 0;
+                    let chunkIndex = 1;
+
+                    const flushPhotoChunk = async () => {
+                        if (currentCount === 0) return;
+                        const chunkName = `${chunkPrefix}.photos.${chunkIndex}.json`;
+                        const payload = JSON.stringify({ format: 'haema-photo-chunk-v1', entries: currentEntries });
+                        const res = await uploadJsonToGDrive(chunkName, payload);
+                        totalBytesUploaded += res.bytes;
+                        photoChunks.push({ name: chunkName, fileId: res.id, count: currentCount, entrySigs: currentSigs });
+                        currentEntries = {};
+                        currentSigs = {};
+                        currentBytes = 0;
+                        currentCount = 0;
+                        chunkIndex++;
+                    };
+
+                    for (let i = 0; i < photoDiaries.length; i++) {
+                        const d = photoDiaries[i];
+                        const imgs = await getDiaryImages(d.id);
+                        if (!imgs || !imgs.length) continue;
+                        const estBytes = imgs.reduce((s, x) => s + (x ? x.length : 0), 0);
+                        if (currentCount > 0 && (currentBytes + estBytes > TARGET_CHUNK_BYTES || currentCount >= TARGET_CHUNK_ENTRIES)) {
+                            await flushPhotoChunk();
+                        }
+                        currentEntries[d.id] = imgs;
+                        currentSigs[d.id] = computePhotosSig(imgs);
+                        currentBytes += estBytes;
+                        currentCount++;
+                        if (!isAuto) {
+                            const pct = Math.round(((i + 1) / photoDiaries.length) * 100);
+                            showDiagnostic(`Google Drive 사진 분할 업로드 중... (${i + 1}/${photoDiaries.length}편, ${pct}%)`, 'info');
+                        }
+                    }
+                    await flushPhotoChunk();
                 }
 
+                const manifestChunks = photoChunks.map(({ name, fileId, count }) => ({ name, fileId, count }));
+                const manifestPayload = JSON.stringify({
+                    format: 'haema-split-v1',
+                    version: 1,
+                    createdAt: Date.now(),
+                    diaries: diaries.map(d => stripDiaryMeta(d)),
+                    photoChunks: manifestChunks
+                });
+                const manifestRes = await uploadJsonToGDrive(fileName, manifestPayload);
+                totalBytesUploaded += manifestRes.bytes;
+
+                gdriveConfig.lastDriveState = { manifestName: fileName, photoChunks };
                 gdriveConfig.lastSyncedAt = Date.now();
                 persistGDriveConfig();
                 updateCloudStatusUI();
                 updateLastBackupUI();
                 if (!isAuto) {
-                    const sizeMb = (totalBytes / (1024 * 1024)).toFixed(1);
-                    showDiagnostic(`Google Drive에 "${fileName}" (${sizeMb}MB) 백업이 완료되었습니다.`, 'success');
+                    const sizeMb = (totalBytesUploaded / (1024 * 1024)).toFixed(1);
+                    const chunkInfo = photoChunks.length ? ` (사진 ${photoChunks.length}개 파일 분할)` : '';
+                    showDiagnostic(`Google Drive에 "${fileName}"${chunkInfo} 총 ${sizeMb}MB 백업이 완료되었습니다.`, 'success');
                     showToast('Google Drive에 저장되었습니다.');
                 }
             } catch (err) {
@@ -2798,6 +3084,9 @@
 
         function parseBackupPayload(rawData) {
             if (Array.isArray(rawData)) return rawData;
+            if (rawData && rawData.format === 'haema-split-v1' && Array.isArray(rawData.diaries)) {
+                return rawData.diaries;
+            }
             if (rawData && Array.isArray(rawData.journals)) {
                 return rawData.journals.map(item => {
                     const dateStr = formatBackupDate(item.date);
@@ -2818,6 +3107,40 @@
                 });
             }
             return null;
+        }
+
+        async function mergeDiariesAndSaveEntries(imported) {
+            const existingIds = new Set(diaries.map(d => d.id));
+            let addedCount = 0;
+            for (const item of imported) {
+                const dateStr = formatBackupDate(item.date);
+                const hasImgs = Array.isArray(item.images) && item.images.length > 0;
+                const hasPending = Array.isArray(item.pendingImageNames) && item.pendingImageNames.length > 0;
+                const hasPhotoMeta = (item.photoCount || 0) > 0;
+                if (dateStr && (item.content || item.title || hasPending || hasImgs || hasPhotoMeta)) {
+                    const id = item.id || ('diary-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+                    const imgs = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : null);
+                    const normalizedMeta = stripDiaryMeta({ ...item, id, date: dateStr }, imgs);
+                    if (!existingIds.has(id)) {
+                        diaries.push(normalizedMeta);
+                        existingIds.add(id);
+                        if (imgs && imgs.length > 0) {
+                            await saveDiaryEntryRecord(id, imgs);
+                        }
+                        addedCount++;
+                    } else {
+                        const idx = diaries.findIndex(d => d.id === id);
+                        if (idx !== -1 && normalizedMeta.updatedAt > (diaries[idx].updatedAt || 0)) {
+                            diaries[idx] = normalizedMeta;
+                            if (imgs !== null) {
+                                await saveDiaryEntryRecord(id, imgs);
+                            }
+                            addedCount++;
+                        }
+                    }
+                }
+            }
+            return addedCount;
         }
 
         async function syncDownloadFromGDrive() {
@@ -2841,8 +3164,35 @@
                 const imported = parseBackupPayload(rawImported);
                 if (!imported) throw new Error('올바른 일기 백업 형식이 아닙니다.');
 
-                const addedCount = mergeDiaries(imported);
-                await saveToStorage(false);
+                const addedCount = await mergeDiariesAndSaveEntries(imported);
+
+                if (rawImported && rawImported.format === 'haema-split-v1' && Array.isArray(rawImported.photoChunks)) {
+                    const totalChunks = rawImported.photoChunks.length;
+                    for (let i = 0; i < totalChunks; i++) {
+                        const chunkMeta = rawImported.photoChunks[i];
+                        showDiagnostic(`분할 사진 복원 중... (${i + 1}/${totalChunks})`, 'info');
+                        let chunkFileId = chunkMeta.fileId;
+                        let chunkRes = chunkFileId ? await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${chunkFileId}?alt=media`).catch(() => null) : null;
+                        if (!chunkRes && chunkMeta.name) {
+                            const found = await findGDriveBackupFile(chunkMeta.name, false);
+                            if (found) chunkRes = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${found.id}?alt=media`);
+                        }
+                        if (!chunkRes) continue;
+                        const chunkData = await chunkRes.json();
+                        const entriesMap = (chunkData && chunkData.entries) || {};
+                        for (const [entryId, imgs] of Object.entries(entriesMap)) {
+                            if (!Array.isArray(imgs)) continue;
+                            await saveDiaryEntryRecord(entryId, imgs);
+                            const idx = diaries.findIndex(d => d.id === entryId);
+                            if (idx !== -1) {
+                                diaries[idx].photoCount = imgs.length;
+                                diaries[idx].coverSig = computeCoverSig(imgs);
+                            }
+                        }
+                    }
+                }
+
+                await saveMetaOnly(false);
                 updateCloudStatusUI();
                 updateLastBackupUI();
                 if (mainSubView === 'calendar') renderCalendar();
@@ -2853,39 +3203,6 @@
                 updateCloudStatusUI('error');
                 showDiagnostic(`복원 실패: ${err.message}`, 'error');
             }
-        }
-
-        function mergeDiaries(imported) {
-            const existingIds = new Set(diaries.map(d => d.id));
-            let addedCount = 0;
-            imported.forEach(item => {
-                const dateStr = formatBackupDate(item.date);
-                if (dateStr && (item.content || item.title || (Array.isArray(item.pendingImageNames) && item.pendingImageNames.length > 0) || (Array.isArray(item.images) && item.images.length > 0))) {
-                    const normalized = {
-                        id: item.id || ('diary-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
-                        date: dateStr,
-                        mood: mapLegacyMood(item.mood || item.emotion),
-                        time: item.time || '',
-                        content: item.content || item.title || '',
-                        images: Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []),
-                        pendingImageNames: Array.isArray(item.pendingImageNames) ? item.pendingImageNames : [],
-                        photoRatio: item.photoRatio || '1:1',
-                        updatedAt: item.updatedAt || Date.now()
-                    };
-                    if (!existingIds.has(normalized.id)) {
-                        diaries.push(normalized);
-                        existingIds.add(normalized.id);
-                        addedCount++;
-                    } else {
-                        const idx = diaries.findIndex(d => d.id === normalized.id);
-                        if (idx !== -1 && normalized.updatedAt > (diaries[idx].updatedAt || 0)) {
-                            diaries[idx] = normalized;
-                            addedCount++;
-                        }
-                    }
-                }
-            });
-            return addedCount;
         }
 
         function showDiagnostic(msg, type = 'info') {
@@ -2909,9 +3226,26 @@
             downloadFile(text, `일기_${getTodayString()}.txt`, 'text/plain;charset=utf-8');
         }
 
-        function exportToJson() {
+        async function exportToJson() {
             if (!diaries.length) return showToast('백업할 일기가 없습니다.');
-            downloadFile(JSON.stringify(diaries, null, 2), getDatedBackupFilename('haema_diary_backup.json'), 'application/json');
+            showToast('백업 파일을 생성 중입니다...');
+            const parts = ['[\n'];
+            for (let i = 0; i < diaries.length; i++) {
+                const d = diaries[i];
+                const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                const entryObj = { ...stripDiaryMeta(d, imgs), images: imgs };
+                parts.push((i > 0 ? ',\n' : '') + JSON.stringify(entryObj));
+            }
+            parts.push('\n]');
+            const blob = new Blob(parts, { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = getDatedBackupFilename('haema_diary_backup.json');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
             gdriveConfig.lastSyncedAt = Date.now();
             persistGDriveConfig();
             updateLastBackupUI();
@@ -2926,8 +3260,8 @@
                     const rawImported = JSON.parse(e.target.result);
                     const imported = parseBackupPayload(rawImported);
                     if (!imported) throw new Error();
-                    const added = mergeDiaries(imported);
-                    await saveToStorage(true);
+                    const added = await mergeDiariesAndSaveEntries(imported);
+                    await saveMetaOnly(false);
                     updateLastBackupUI();
                     if (mainSubView === 'calendar') renderCalendar();
                     else renderTimeline();
@@ -2940,14 +3274,14 @@
             reader.readAsText(file);
         }
 
-        function compressImageFile(file, maxSize = 1080, quality = 0.85) {
+        function compressImageFile(file, maxSize = DIARY_IMAGE_MAX_SIZE, quality = DIARY_IMAGE_QUALITY) {
             return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = ev => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let w = img.width;
-                        let h = img.height;
+                const objUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
                         if (w > maxSize || h > maxSize) {
                             if (w >= h) {
                                 h = Math.round((h * maxSize) / w);
@@ -2961,14 +3295,22 @@
                         canvas.width = w;
                         canvas.height = h;
                         const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
                         ctx.drawImage(img, 0, 0, w, h);
-                        resolve(canvas.toDataURL('image/jpeg', quality));
-                    };
-                    img.onerror = reject;
-                    img.src = ev.target.result;
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        URL.revokeObjectURL(objUrl);
+                        resolve(dataUrl);
+                    } catch (err) {
+                        URL.revokeObjectURL(objUrl);
+                        reject(err);
+                    }
                 };
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
+                img.onerror = (err) => {
+                    URL.revokeObjectURL(objUrl);
+                    reject(err);
+                };
+                img.src = objUrl;
             });
         }
 
@@ -3001,13 +3343,14 @@
             for (const d of targets) {
                 const remaining = [];
                 let diaryUpdated = false;
+                const existingImgs = await getDiaryImages(d.id);
+                const imgs = [...existingImgs];
                 for (const name of d.pendingImageNames) {
                     const matchedFile = fileMap.get(String(name).toLowerCase());
                     if (matchedFile) {
                         try {
-                            const compressed = await compressImageFile(matchedFile, 1080, 0.85);
-                            if (!Array.isArray(d.images)) d.images = [];
-                            d.images.push(compressed);
+                            const compressed = await compressImageFile(matchedFile, DIARY_IMAGE_MAX_SIZE, DIARY_IMAGE_QUALITY);
+                            imgs.push(compressed);
                             attachedCount++;
                             diaryUpdated = true;
                         } catch (err) {
@@ -3023,11 +3366,16 @@
                         await new Promise(r => setTimeout(r, 0));
                     }
                 }
-                if (diaryUpdated) matchedDiaries++;
+                if (diaryUpdated) {
+                    await saveDiaryEntryRecord(d.id, imgs);
+                    d.photoCount = imgs.length;
+                    d.coverSig = computeCoverSig(imgs);
+                    matchedDiaries++;
+                }
                 d.pendingImageNames = remaining;
             }
 
-            await saveToStorage(false);
+            await saveMetaOnly(false);
             updateLastBackupUI();
             if (mainSubView === 'calendar') renderCalendar();
             else renderTimeline();
