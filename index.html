@@ -527,7 +527,7 @@
                         </button>
                     </div>
                     <button type="button" onclick="syncUploadToGDrive(false, true)" class="w-full py-2 rounded-xl bg-stone-100 dark:bg-stone-800/80 text-stone-600 dark:text-stone-300 text-[11px] font-medium hover:bg-stone-200/70 dark:hover:bg-stone-700 transition">
-                        전체 기준 파일로 합치기 (delta 초기화)
+                        연도별 기준 파일로 전체 합치기 (delta 초기화)
                     </button>
 
                     <div class="pt-2.5 border-t border-stone-200/80 dark:border-stone-800 flex items-center justify-between text-[11px] text-stone-500">
@@ -673,8 +673,8 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const DIARY_IMAGE_MAX_SIZE = 900;
-        const DIARY_IMAGE_QUALITY = 0.75;
+        const DIARY_IMAGE_MAX_SIZE = 1600;
+        const DIARY_IMAGE_QUALITY = 0.85;
         const THEME_KEY = 'haema_diary_theme_v1';
         const FONT_KEY = 'haema_diary_font_v2';
         const GDRIVE_CONFIG_KEY = 'haema_diary_gdrive_config_v1';
@@ -721,7 +721,7 @@
         };
 
         let gdriveConfig = {
-            clientId: '539756706919-d4eufbc5tspnst207sor889aegfmuofj.apps.googleusercontent.com',
+            clientId: '539756706919-2nodmgbl7no5jmc1jfh0navneg6ae230.apps.googleusercontent.com',
             filename: 'haema_diary_backup.json',
             autoSync: true,
             dateInName: false,
@@ -884,6 +884,9 @@
             initTheme();
             initFont();
             loadGDriveConfig();
+            if (navigator.storage && navigator.storage.persist) {
+                navigator.storage.persist().catch(() => {});
+            }
             const oauthReturn = consumeGDriveOAuthRedirect();
             initCalendarSwipe();
             initBackNavigation();
@@ -1795,13 +1798,13 @@
             updateTodayBtn();
         }
 
-        // 5. 타임라인 목록 렌더링 (12개씩 자동 무한 스크롤 + 640px WebP/JPEG 썸네일 + 700px 지연 로딩 + 40MB 상한)
-        const THUMB_INDEX_KEY = 'haema_diary_thumbs_v5_idx';
-        const THUMB_ITEM_PREFIX = 'haema_thumb_v5:';
-        const TIMELINE_THUMB_MAX = 640;
-        const TIMELINE_THUMB_WEBP_QUALITY = 0.80;
-        const TIMELINE_THUMB_JPEG_QUALITY = 0.80;
-        const TIMELINE_THUMB_CACHE_MAX_BYTES = 40 * 1024 * 1024;
+        // 5. 타임라인 목록 렌더링 (12개씩 자동 무한 스크롤 + 840px WebP/JPEG 썸네일 + 700px 지연 로딩 + 50MB 상한)
+        const THUMB_INDEX_KEY = 'haema_diary_thumbs_v6_idx';
+        const THUMB_ITEM_PREFIX = 'haema_thumb_v6:';
+        const TIMELINE_THUMB_MAX = 840;
+        const TIMELINE_THUMB_WEBP_QUALITY = 0.84;
+        const TIMELINE_THUMB_JPEG_QUALITY = 0.84;
+        const TIMELINE_THUMB_CACHE_MAX_BYTES = 50 * 1024 * 1024;
         const thumbPendingJobs = new Map();
         let thumbIndex = {};
         let thumbIndexLoaded = false;
@@ -1827,7 +1830,7 @@
                 if (stored && typeof stored === 'object') {
                     thumbIndex = stored;
                 }
-                for (const legacyKey of ['haema_diary_thumbs_v1', 'haema_diary_thumbs_v2', 'haema_diary_thumbs_v3', 'haema_diary_thumbs_v4_idx']) {
+                for (const legacyKey of ['haema_diary_thumbs_v1', 'haema_diary_thumbs_v2', 'haema_diary_thumbs_v3', 'haema_diary_thumbs_v4_idx', 'haema_diary_thumbs_v5_idx']) {
                     idbDelete(legacyKey).catch(() => {});
                 }
             } catch (e) {}
@@ -2634,7 +2637,12 @@
         function loadGDriveConfig() {
             try {
                 const raw = localStorage.getItem(GDRIVE_CONFIG_KEY);
-                if (raw) gdriveConfig = { ...gdriveConfig, ...JSON.parse(raw) };
+                if (raw) {
+                    gdriveConfig = { ...gdriveConfig, ...JSON.parse(raw) };
+                    if (!gdriveConfig.clientId || gdriveConfig.clientId === '539756706919-d4eufbc5tspnst207sor889aegfmuofj.apps.googleusercontent.com') {
+                        gdriveConfig.clientId = '539756706919-2nodmgbl7no5jmc1jfh0navneg6ae230.apps.googleusercontent.com';
+                    }
+                }
             } catch (e) {}
         }
 
@@ -2948,10 +2956,24 @@
             return { id: uploadedId, bytes: totalBytes };
         }
 
-        async function buildStreamingDiariesBlob() {
+        function getYearBackupFilename(baseFileName, year) {
+            return baseFileName.replace(/\.json$/i, '') + `_${year}.json`;
+        }
+
+        function groupDiariesByYear(list) {
+            const byYear = new Map();
+            for (const d of list) {
+                const yr = (d.date && /^\d{4}/.test(d.date)) ? d.date.slice(0, 4) : 'etc';
+                if (!byYear.has(yr)) byYear.set(yr, []);
+                byYear.get(yr).push(d);
+            }
+            return Array.from(byYear.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        }
+
+        async function buildStreamingDiariesBlob(targetList = diaries) {
             const parts = ['[\n'];
-            for (let i = 0; i < diaries.length; i++) {
-                const d = diaries[i];
+            for (let i = 0; i < targetList.length; i++) {
+                const d = targetList[i];
                 const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
                 const entryObj = { ...stripDiaryMeta(d, imgs), images: imgs };
                 parts.push((i > 0 ? ',\n' : '') + JSON.stringify(entryObj));
@@ -2974,6 +2996,13 @@
                 if (!isAuto) showDiagnostic('먼저 [Google 계정으로 로그인 및 연동]을 진행해주세요.', 'error');
                 return;
             }
+            if (!Array.isArray(diaries) || diaries.length === 0) {
+                if (!isAuto) {
+                    showDiagnostic('저장된 일기가 0편입니다. 새 기기나 초기화 상태라면 먼저 [복원 (불러오기)]를 진행해주세요.', 'error');
+                }
+                updateCloudStatusUI();
+                return;
+            }
             updateCloudStatusUI('syncing');
 
             try {
@@ -2981,12 +3010,15 @@
                 const deltaFileName = getDeltaFilename(baseFileName);
                 const existingMap = await listGDriveFilesMap(baseFileName.replace(/\.json$/i, ''));
                 const lastBase = gdriveConfig.lastBaseSync;
+                const hasBaseInDrive = existingMap.has(baseFileName) ||
+                    (Array.isArray(lastBase?.syncedYears) && lastBase.syncedYears.some(y => existingMap.has(getYearBackupFilename(baseFileName, y))));
+
                 const canDelta = Boolean(
                     !forceFull &&
                     lastBase &&
                     lastBase.baseFileName === baseFileName &&
                     lastBase.entryUpdatedMap &&
-                    existingMap.has(baseFileName)
+                    hasBaseInDrive
                 );
 
                 if (canDelta) {
@@ -3019,15 +3051,27 @@
                     updateLastBackupUI();
                     if (!isAuto) {
                         const sizeKb = (res.bytes / 1024).toFixed(1);
-                        showDiagnostic(`백업 완료! "${deltaFileName}"에 변경분 ${dirtyDiaries.length}편(${sizeKb}KB)만 저장했습니다. (기존 기준 파일 유지)`, 'success');
+                        showDiagnostic(`백업 완료! "${deltaFileName}"에 변경분 ${dirtyDiaries.length}편(${sizeKb}KB)만 저장했습니다. (기존 연도별 기준 파일 유지)`, 'success');
                         showToast('추가분만 빠르게 백업되었습니다.');
                     }
                 } else {
-                    if (!isAuto) showDiagnostic(`전체 기준 파일("${baseFileName}")을 생성·업로드 중입니다...`, 'info');
-                    const fullBlob = await buildStreamingDiariesBlob();
-                    const res = await uploadBlobToGDrive(baseFileName, fullBlob, (pct) => {
-                        if (!isAuto) showDiagnostic(`기준 파일 업로드 중... (${pct}%)`, 'info');
-                    }, existingMap);
+                    const yearGroups = groupDiariesByYear(diaries);
+                    const syncedYears = [];
+                    let totalBytes = 0;
+
+                    for (let idx = 0; idx < yearGroups.length; idx++) {
+                        const [year, yearList] = yearGroups[idx];
+                        const yearFileName = getYearBackupFilename(baseFileName, year);
+                        syncedYears.push(year);
+                        if (!isAuto) {
+                            showDiagnostic(`${year}년 기준 백업 업로드 중... (${idx + 1}/${yearGroups.length})`, 'info');
+                        }
+                        const yearBlob = await buildStreamingDiariesBlob(yearList);
+                        const res = await uploadBlobToGDrive(yearFileName, yearBlob, (pct) => {
+                            if (!isAuto) showDiagnostic(`${year}년 기준 백업 업로드 중... (${idx + 1}/${yearGroups.length} · ${pct}%)`, 'info');
+                        }, existingMap);
+                        totalBytes += res.bytes;
+                    }
 
                     if (existingMap.has(deltaFileName)) {
                         const emptyDelta = JSON.stringify({
@@ -3043,15 +3087,16 @@
                     gdriveConfig.lastBaseSync = {
                         baseFileName,
                         syncedAt: Date.now(),
-                        entryUpdatedMap: snapshotEntryUpdatedMap()
+                        entryUpdatedMap: snapshotEntryUpdatedMap(),
+                        syncedYears
                     };
                     gdriveConfig.lastSyncedAt = Date.now();
                     persistGDriveConfig();
                     updateCloudStatusUI();
                     updateLastBackupUI();
                     if (!isAuto) {
-                        const sizeMb = (res.bytes / (1024 * 1024)).toFixed(1);
-                        showDiagnostic(`Google Drive에 "${baseFileName}" (${sizeMb}MB) 전체 기준 백업이 완료되었습니다. 다음부터는 추가분만 자동 반영됩니다.`, 'success');
+                        const sizeMb = (totalBytes / (1024 * 1024)).toFixed(1);
+                        showDiagnostic(`연도별 기준 백업 완료! (${syncedYears.join(', ')} · 총 ${sizeMb}MB). 다음부터는 추가분만 빠르게 저장됩니다.`, 'success');
                         showToast('Google Drive에 저장되었습니다.');
                     }
                 }
@@ -3142,58 +3187,88 @@
 
             try {
                 const baseName = (gdriveConfig.filename || 'haema_diary_backup.json').replace(/^\d{2}\.\d{2}\.\d{2}\s+/, '').trim();
-                const file = await findGDriveBackupFile(baseName, true);
-                if (!file) {
+                const stem = baseName.replace(/\.json$/i, '');
+                const filesMap = await listGDriveFilesMap(stem);
+
+                // 단일 기준 파일 + 연도별 기준 파일(_YYYY.json) + 추가분(_delta.json) 분류
+                const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const yearRegex = new RegExp(`${escapeRx(stem)}_(\\d{4}|etc)\\.json$`, 'i');
+                const baseRegex = new RegExp(`(?:^|\\s)${escapeRx(baseName)}$`, 'i');
+                const deltaRegex = new RegExp(`${escapeRx(stem)}_delta\\.json$`, 'i');
+
+                let legacyBaseFile = null;
+                const yearFiles = [];
+                let deltaFile = null;
+
+                for (const [fName, fObj] of filesMap.entries()) {
+                    if (deltaRegex.test(fName)) {
+                        if (!deltaFile || (fObj.modifiedTime || '') > (deltaFile.modifiedTime || '')) deltaFile = fObj;
+                    } else if (yearRegex.test(fName)) {
+                        const m = fName.match(yearRegex);
+                        yearFiles.push({ year: m[1], file: fObj });
+                    } else if (baseRegex.test(fName)) {
+                        if (!legacyBaseFile || (fObj.modifiedTime || '') > (legacyBaseFile.modifiedTime || '')) legacyBaseFile = fObj;
+                    }
+                }
+                yearFiles.sort((a, b) => a.year.localeCompare(b.year));
+
+                const targetsToRestore = [];
+                if (legacyBaseFile) targetsToRestore.push({ label: legacyBaseFile.name, file: legacyBaseFile, year: null });
+                for (const yf of yearFiles) targetsToRestore.push({ label: `${yf.year}년`, file: yf.file, year: yf.year });
+
+                if (!targetsToRestore.length && !deltaFile) {
                     updateCloudStatusUI();
-                    return showDiagnostic(`Google Drive에서 "${baseName}" 백업 파일을 찾을 수 없습니다.`, 'error');
+                    return showDiagnostic(`Google Drive에서 "${baseName}" (또는 연도별) 백업 파일을 찾을 수 없습니다.`, 'error');
                 }
 
-                showDiagnostic(`기준 백업("${file.name}")을 내려받는 중입니다...`, 'info');
-                const res = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
-                const rawImported = await res.json();
-                const imported = parseBackupPayload(rawImported);
-                if (!imported) throw new Error('올바른 일기 백업 형식이 아닙니다.');
+                let addedCount = 0;
+                const baseSyncMap = {};
+                const restoredYears = [];
 
-                let addedCount = await mergeDiariesAndSaveEntries(imported);
+                for (let i = 0; i < targetsToRestore.length; i++) {
+                    const target = targetsToRestore[i];
+                    showDiagnostic(`${target.label} 복원 중... (${i + 1}/${targetsToRestore.length})`, 'info');
+                    const res = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${target.file.id}?alt=media`);
+                    const rawImported = await res.json();
+                    const imported = parseBackupPayload(rawImported);
+                    if (!imported) continue;
 
-                if (rawImported && rawImported.format === 'haema-split-v1' && Array.isArray(rawImported.photoChunks)) {
-                    const totalChunks = rawImported.photoChunks.length;
-                    for (let i = 0; i < totalChunks; i++) {
-                        const chunkMeta = rawImported.photoChunks[i];
-                        showDiagnostic(`분할 사진 복원 중... (${i + 1}/${totalChunks})`, 'info');
-                        let chunkFileId = chunkMeta.fileId;
-                        let chunkRes = chunkFileId ? await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${chunkFileId}?alt=media`).catch(() => null) : null;
-                        if (!chunkRes && chunkMeta.name) {
-                            const found = await findGDriveBackupFile(chunkMeta.name, false);
-                            if (found) chunkRes = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${found.id}?alt=media`);
-                        }
-                        if (!chunkRes) continue;
-                        const chunkData = await chunkRes.json();
-                        const entriesMap = (chunkData && chunkData.entries) || {};
-                        for (const [entryId, imgs] of Object.entries(entriesMap)) {
-                            if (!Array.isArray(imgs)) continue;
-                            await saveDiaryEntryRecord(entryId, imgs);
-                            const idx = diaries.findIndex(d => d.id === entryId);
-                            if (idx !== -1) {
-                                diaries[idx].photoCount = imgs.length;
-                                diaries[idx].coverSig = computeCoverSig(imgs);
-                                diaries[idx].photosSig = computePhotosSig(imgs);
+                    addedCount += await mergeDiariesAndSaveEntries(imported);
+                    for (const item of imported) {
+                        if (item && item.id) baseSyncMap[item.id] = item.updatedAt || 0;
+                    }
+                    if (target.year) restoredYears.push(target.year);
+
+                    if (rawImported && rawImported.format === 'haema-split-v1' && Array.isArray(rawImported.photoChunks)) {
+                        const totalChunks = rawImported.photoChunks.length;
+                        for (let c = 0; c < totalChunks; c++) {
+                            const chunkMeta = rawImported.photoChunks[c];
+                            showDiagnostic(`분할 사진 복원 중... (${c + 1}/${totalChunks})`, 'info');
+                            let chunkFileId = chunkMeta.fileId;
+                            let chunkRes = chunkFileId ? await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${chunkFileId}?alt=media`).catch(() => null) : null;
+                            if (!chunkRes && chunkMeta.name) {
+                                const found = await findGDriveBackupFile(chunkMeta.name, false);
+                                if (found) chunkRes = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${found.id}?alt=media`);
+                            }
+                            if (!chunkRes) continue;
+                            const chunkData = await chunkRes.json();
+                            const entriesMap = (chunkData && chunkData.entries) || {};
+                            for (const [entryId, imgs] of Object.entries(entriesMap)) {
+                                if (!Array.isArray(imgs)) continue;
+                                await saveDiaryEntryRecord(entryId, imgs);
+                                const idx = diaries.findIndex(d => d.id === entryId);
+                                if (idx !== -1) {
+                                    diaries[idx].photoCount = imgs.length;
+                                    diaries[idx].coverSig = computeCoverSig(imgs);
+                                    diaries[idx].photosSig = computePhotosSig(imgs);
+                                }
                             }
                         }
                     }
                 }
 
-                // 기준 파일이 array(단일 파일)인 경우 현재 상태를 기준 맵으로 기록
-                const baseSyncMap = {};
-                for (const item of imported) {
-                    if (item && item.id) baseSyncMap[item.id] = item.updatedAt || 0;
-                }
-
-                // 추가분(_delta.json) 파일이 있으면 이어서 병합
-                const deltaName = getDeltaFilename(file.name);
-                const deltaFile = await findGDriveBackupFile(deltaName, false);
                 if (deltaFile) {
-                    showDiagnostic(`추가분("${deltaName}")을 병합하는 중입니다...`, 'info');
+                    showDiagnostic(`추가분("${deltaFile.name}")을 병합하는 중입니다...`, 'info');
                     const deltaRes = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${deltaFile.id}?alt=media`);
                     const deltaData = await deltaRes.json();
                     if (deltaData && deltaData.format === 'haema-delta-v1') {
@@ -3211,9 +3286,10 @@
                 }
 
                 gdriveConfig.lastBaseSync = {
-                    baseFileName: file.name,
+                    baseFileName: getDatedBackupFilename(gdriveConfig.filename),
                     syncedAt: Date.now(),
-                    entryUpdatedMap: baseSyncMap
+                    entryUpdatedMap: baseSyncMap,
+                    syncedYears: restoredYears
                 };
                 persistGDriveConfig();
                 await saveMetaOnly(false);
@@ -3322,7 +3398,10 @@
                         ctx.imageSmoothingEnabled = true;
                         ctx.imageSmoothingQuality = 'high';
                         ctx.drawImage(img, 0, 0, w, h);
-                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        let dataUrl = canvas.toDataURL('image/webp', quality);
+                        if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
+                            dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        }
                         URL.revokeObjectURL(objUrl);
                         resolve(dataUrl);
                     } catch (err) {
