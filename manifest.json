@@ -2,7 +2,7 @@
   "id": "./",
   "name": "일기",
   "short_name": "일기",
-  "description": "나만의 기록을 담는 해마 일기",
+  "description": "나만의 기록을 담는 일기",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
