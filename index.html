@@ -626,6 +626,18 @@
             </div>
         </div>
 
+        <!-- 편집 이탈 확인 모달 -->
+        <div id="editorDiscardModal" class="absolute inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-white dark:bg-stone-900 w-full max-w-xs rounded-2xl p-5 shadow-xl border border-stone-200 dark:border-stone-800 text-center">
+                <h3 class="font-bold text-sm text-stone-900 dark:text-stone-100">작성 중인 내용이 있습니다</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">저장하지 않고 이전 화면으로 나갈까요?</p>
+                <div class="flex gap-2">
+                    <button type="button" onclick="cancelEditorDiscard()" class="flex-1 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold">계속 작성</button>
+                    <button type="button" onclick="confirmEditorDiscard()" class="flex-1 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-semibold">나가기</button>
+                </div>
+            </div>
+        </div>
+
         <!-- 이미지 확대 라이트박스 -->
         <div id="lightboxModal" onclick="lightboxBgClick(event)" class="absolute inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4">
             <div id="lightboxTrack" class="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-sb" style="touch-action:pan-x"></div>
@@ -872,17 +884,17 @@
             renderCalendar();
         });
 
-        // ===== 뒤로가기 처리 =====
-        // - 어떤 화면/모달이 열려 있든 뒤로가기 1회 → 메인 달력 화면으로 복귀
-        // - 메인 달력에서 1회 → 안내 토스트, 2.3초 이내 한 번 더 → 종료
+        // ===== 화면 스택 기반 뒤로가기 처리 =====
+        // 스택 항목: { view: 'calendar'|'timeline'|'moodPicker'|'editor'|'settings', diaryId: string|null, modal: null|'detail'|'lightbox'|'delete'|'monthPicker', settingsPage?: string, scrollTop?: number, searchQuery?: string }
         const EXIT_WINDOW_MS = 2300;
         let exitConfirmArmed = false;
         let exitConfirmTimer = null;
+        let navStack = [{ view: 'calendar', diaryId: null, modal: null }];
+        let editorInitialSnapshot = null;
 
         function hasNavGuard() {
             try { return !!(history.state && history.state.haemaGuard); } catch (e) { return true; }
         }
-        // 가드 히스토리 1칸을 쌓아 두어, 뒤로가기가 앱 종료 대신 popstate 로 들어오게 함
         function ensureRootGuard() {
             if (exitConfirmArmed || hasNavGuard()) return;
             try { history.pushState({ haemaGuard: true }, ''); } catch (e) {}
@@ -891,8 +903,30 @@
             exitConfirmArmed = false;
             clearTimeout(exitConfirmTimer);
         }
-        // 화면 전환/모달 오픈 시 호출 (종료 대기 해제 + 가드 보장)
-        function pushNavState(name) {
+        function getTopNav() {
+            return navStack[navStack.length - 1] || { view: 'calendar', diaryId: null, modal: null };
+        }
+        function captureTimelineScrollState() {
+            for (let i = navStack.length - 1; i >= 0; i--) {
+                if (navStack[i].view === 'timeline' && !navStack[i].modal) {
+                    const subView = document.getElementById('timelineSubView');
+                    const input = document.getElementById('timelineSearchInput');
+                    navStack[i].scrollTop = subView ? subView.scrollTop : 0;
+                    navStack[i].searchQuery = input ? input.value : '';
+                    break;
+                }
+            }
+        }
+        function pushNavFrame(frame) {
+            captureTimelineScrollState();
+            navStack.push({
+                view: frame.view,
+                diaryId: frame.diaryId || null,
+                modal: frame.modal || null,
+                settingsPage: frame.settingsPage || null,
+                scrollTop: frame.scrollTop || 0,
+                searchQuery: frame.searchQuery || ''
+            });
             disarmExit();
             ensureRootGuard();
         }
@@ -901,49 +935,172 @@
         const NAV_SCREENS = ['settingsView', 'editorView', 'moodPickerView'];
         const isHidden = id => document.getElementById(id).classList.contains('hidden');
 
-        function isAtHome() {
-            return !isHidden('mainView') && mainSubView === 'calendar'
-                && NAV_OVERLAYS.every(isHidden) && NAV_SCREENS.every(isHidden);
+        function isEditorDirty() {
+            if (!editorInitialSnapshot) return false;
+            const curContent = (document.getElementById('editorContentInput')?.value || '').trim();
+            const curImgs = Array.isArray(editorState.images) ? editorState.images : [];
+            if (curContent !== editorInitialSnapshot.content) return true;
+            if (editorState.mood !== editorInitialSnapshot.mood) return true;
+            if (editorState.date !== editorInitialSnapshot.date) return true;
+            if (curImgs.length !== editorInitialSnapshot.imagesLen) return true;
+            return curImgs.some((s, i) => s !== editorInitialSnapshot.images[i]);
         }
-        function goHomeCalendar() {
-            const screenWasOpen = NAV_SCREENS.some(id => !isHidden(id));
-            closeLightbox();
-            closeDeleteModal();
-            closeMonthPickerModal();
-            closeDetailModal();
+        function cancelEditorDiscard() {
+            document.getElementById('editorDiscardModal').classList.add('hidden');
+        }
+        function confirmEditorDiscard() {
+            document.getElementById('editorDiscardModal').classList.add('hidden');
+            editorInitialSnapshot = null;
+            requestNavBack();
+        }
+
+        function applyMainSubViewUI(targetSubView, restoreState = null) {
+            const floatActions = document.getElementById('mainFloatingActions');
+            if (targetSubView === 'timeline') {
+                mainSubView = 'timeline';
+                document.getElementById('calendarSubView').classList.add('hidden');
+                document.getElementById('timelineSubView').classList.remove('hidden');
+                document.getElementById('listViewIcon').classList.add('hidden');
+                document.getElementById('calViewIcon').classList.remove('hidden');
+                if (floatActions) floatActions.classList.add('hidden');
+                const input = document.getElementById('timelineSearchInput');
+                if (restoreState && typeof restoreState.searchQuery === 'string' && input) {
+                    input.value = restoreState.searchQuery;
+                }
+                renderTimeline();
+                if (restoreState && typeof restoreState.scrollTop === 'number') {
+                    restoreTimelineScroll(restoreState.scrollTop);
+                }
+            } else {
+                mainSubView = 'calendar';
+                document.getElementById('timelineSubView').classList.add('hidden');
+                document.getElementById('calendarSubView').classList.remove('hidden');
+                document.getElementById('calViewIcon').classList.add('hidden');
+                document.getElementById('listViewIcon').classList.remove('hidden');
+                if (floatActions) floatActions.classList.remove('hidden');
+                renderCalendar(false);
+            }
+        }
+
+        function applyNavTopUI(prevTop, nextTop) {
+            if (!nextTop) return;
+            if (prevTop && prevTop.modal === 'lightbox' && nextTop.modal !== 'lightbox') {
+                document.getElementById('lightboxModal').classList.add('hidden');
+            }
+            if (prevTop && prevTop.modal === 'delete' && nextTop.modal !== 'delete') {
+                document.getElementById('deleteModal').classList.add('hidden');
+            }
+            if (prevTop && prevTop.modal === 'monthPicker' && nextTop.modal !== 'monthPicker') {
+                document.getElementById('monthPickerModal').classList.add('hidden');
+            }
+            if (prevTop && prevTop.modal === 'detail' && nextTop.modal !== 'detail') {
+                document.getElementById('detailModal').classList.add('hidden');
+            }
+
+            if (nextTop.modal === 'detail') {
+                if (nextTop.view === 'calendar' || nextTop.view === 'timeline') {
+                    NAV_SCREENS.forEach(id => document.getElementById(id).classList.add('hidden'));
+                    document.getElementById('mainView').classList.remove('hidden');
+                }
+                if (nextTop.diaryId && isHidden('detailModal')) {
+                    renderDetailModalDOM(nextTop.diaryId);
+                }
+                document.getElementById('detailModal').classList.remove('hidden');
+                return;
+            }
+
+            if (nextTop.view === 'settings') {
+                NAV_SCREENS.forEach(id => {
+                    if (id !== 'settingsView') document.getElementById(id).classList.add('hidden');
+                });
+                document.getElementById('mainView').classList.add('hidden');
+                document.getElementById('settingsView').classList.remove('hidden');
+                renderSettingsSubDOM(nextTop.settingsPage || 'menu');
+                return;
+            }
+
+            if (nextTop.view === 'editor') {
+                document.getElementById('moodPickerView').classList.add('hidden');
+                document.getElementById('settingsView').classList.add('hidden');
+                document.getElementById('mainView').classList.add('hidden');
+                renderEditorView();
+                return;
+            }
+
+            if (nextTop.view === 'moodPicker') {
+                document.getElementById('editorView').classList.add('hidden');
+                document.getElementById('settingsView').classList.add('hidden');
+                document.getElementById('mainView').classList.add('hidden');
+                document.getElementById('moodPickerView').classList.remove('hidden');
+                return;
+            }
+
             NAV_SCREENS.forEach(id => document.getElementById(id).classList.add('hidden'));
             document.getElementById('mainView').classList.remove('hidden');
-            if (mainSubView !== 'calendar') toggleMainSubView(true);
-            else if (screenWasOpen) renderCalendar(false);
+            if (!nextTop.modal) {
+                NAV_OVERLAYS.forEach(id => document.getElementById(id).classList.add('hidden'));
+            }
+            if (prevTop && prevTop.modal && (prevTop.view === nextTop.view)) {
+                if (nextTop.view === 'timeline' && typeof nextTop.scrollTop === 'number') {
+                    const subView = document.getElementById('timelineSubView');
+                    if (subView && Math.abs(subView.scrollTop - nextTop.scrollTop) > 4) {
+                        subView.scrollTop = nextTop.scrollTop;
+                    }
+                }
+                return;
+            }
+            applyMainSubViewUI(nextTop.view === 'timeline' ? 'timeline' : 'calendar', nextTop);
         }
-        // 이전 이름 호환: 처리했으면 true
-        function stepBackOneLevel() {
-            if (isAtHome()) return false;
-            goHomeCalendar();
+
+        function popNav(fromPopstate = false) {
+            if (!isHidden('editorDiscardModal')) {
+                cancelEditorDiscard();
+                return true;
+            }
+            if (navStack.length <= 1) return false;
+            const top = getTopNav();
+            if (top.view === 'editor' && !top.modal && isEditorDirty()) {
+                document.getElementById('editorDiscardModal').classList.remove('hidden');
+                if (fromPopstate) ensureRootGuard();
+                return true;
+            }
+            const popped = navStack.pop();
+            const nextTop = getTopNav();
+            applyNavTopUI(popped, nextTop);
             return true;
+        }
+
+        function requestNavBack() {
+            if (popNav(false)) {
+                disarmExit();
+                ensureRootGuard();
+            }
+        }
+
+        function isAtHome() {
+            return navStack.length <= 1 && !isHidden('mainView') && mainSubView === 'calendar'
+                && NAV_OVERLAYS.every(isHidden) && NAV_SCREENS.every(isHidden);
         }
 
         function initBackNavigation() {
             try { history.replaceState({ haemaBase: true }, ''); } catch (e) {}
-            // 가드는 사용자 조작이 있은 뒤에 쌓는다 (모바일 Chrome 은 조작 없이 쌓은 기록을 뒤로가기에서 건너뜀)
             ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev =>
                 document.addEventListener(ev, ensureRootGuard, { passive: true, capture: true }));
             window.addEventListener('popstate', () => {
-                if (stepBackOneLevel()) {      // 서브 화면/모달 → 메인 달력
+                if (popNav(true)) {
                     disarmExit();
                     ensureRootGuard();
                     return;
                 }
-                if (!exitConfirmArmed) {       // 메인 달력 첫 번째 뒤로가기 → 안내
+                if (!exitConfirmArmed) {
                     exitConfirmArmed = true;
                     showToast('종료하려면 뒤로가기를 한 번 더 눌러주세요.');
                     clearTimeout(exitConfirmTimer);
                     exitConfirmTimer = setTimeout(() => {
-                        exitConfirmArmed = false;  // 2.3초 경과 → 처음부터 다시
+                        exitConfirmArmed = false;
                         ensureRootGuard();
                     }, EXIT_WINDOW_MS);
                 }
-                // 대기 중 두 번째 뒤로가기: 가드가 없는 상태라 브라우저/앱이 그대로 종료됨
             });
         }
 
@@ -1027,6 +1184,17 @@
             });
         }
 
+        async function idbDelete(key) {
+            const db = await openDiaryDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                const req = tx.objectStore(IDB_STORE).delete(key);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+                tx.oncomplete = () => db.close();
+            });
+        }
+
         function normalizeDiaryList(list) {
             return list.map(d => ({
                 id: d.id || ('diary-' + Date.now()),
@@ -1051,7 +1219,7 @@
 
                 if (idbList !== null) {
                     diaries = normalizeDiaryList(idbList);
-                    loadThumbCache();
+                    loadThumbIndex();
                     return;
                 }
 
@@ -1129,24 +1297,15 @@
 
         // 4. 메인 화면 & 달력 & 스와이프 & 연도/월 선택
         function toggleMainSubView(fromBack = false) {
-            if (!fromBack && mainSubView === 'calendar') pushNavState('timeline');
-            const floatActions = document.getElementById('mainFloatingActions');
+            if (fromBack) {
+                applyMainSubViewUI(mainSubView === 'calendar' ? 'timeline' : 'calendar');
+                return;
+            }
             if (mainSubView === 'calendar') {
-                mainSubView = 'timeline';
-                document.getElementById('calendarSubView').classList.add('hidden');
-                document.getElementById('timelineSubView').classList.remove('hidden');
-                document.getElementById('listViewIcon').classList.add('hidden');
-                document.getElementById('calViewIcon').classList.remove('hidden');
-                if (floatActions) floatActions.classList.add('hidden');
-                renderTimeline();
+                pushNavFrame({ view: 'timeline', diaryId: null, modal: null });
+                applyMainSubViewUI('timeline');
             } else {
-                mainSubView = 'calendar';
-                document.getElementById('timelineSubView').classList.add('hidden');
-                document.getElementById('calendarSubView').classList.remove('hidden');
-                document.getElementById('calViewIcon').classList.add('hidden');
-                document.getElementById('listViewIcon').classList.remove('hidden');
-                if (floatActions) floatActions.classList.remove('hidden');
-                renderCalendar();
+                requestNavBack();
             }
         }
 
@@ -1403,14 +1562,16 @@
         }
 
         function openMonthPickerModal() {
-            pushNavState('monthPicker');
+            const top = getTopNav();
+            pushNavFrame({ view: top.view, diaryId: top.diaryId, modal: 'monthPicker' });
             pickerYear = currentYear;
             renderMonthPickerGrid();
             document.getElementById('monthPickerModal').classList.remove('hidden');
         }
 
         function closeMonthPickerModal() {
-            document.getElementById('monthPickerModal').classList.add('hidden');
+            if (getTopNav().modal === 'monthPicker') requestNavBack();
+            else document.getElementById('monthPickerModal').classList.add('hidden');
         }
 
         function stepPickerYear(delta) {
@@ -1511,132 +1672,182 @@
             updateTodayBtn();
         }
 
-        // 5. 타임라인 목록 렌더링 (12개씩 자동 무한 스크롤 + 760px Blob 썸네일 캐시 + 비동기 디코딩)
-        const THUMBS_STORAGE_KEY = 'haema_diary_thumbs_v2';
-        const TIMELINE_THUMB_MAX = 760;
-        const TIMELINE_THUMB_QUALITY = 0.85;
-        const thumbUrlCache = new Map();
-        const thumbBlobCache = new Map();
+        // 5. 타임라인 목록 렌더링 (12개씩 자동 무한 스크롤 + 960px WebP/JPEG 썸네일 + 700px 지연 로딩 + 40MB 상한)
+        const THUMB_INDEX_KEY = 'haema_diary_thumbs_v4_idx';
+        const THUMB_ITEM_PREFIX = 'haema_thumb_v4:';
+        const TIMELINE_THUMB_MAX = 960;
+        const TIMELINE_THUMB_WEBP_QUALITY = 0.84;
+        const TIMELINE_THUMB_JPEG_QUALITY = 0.85;
+        const TIMELINE_THUMB_CACHE_MAX_BYTES = 40 * 1024 * 1024;
         const thumbPendingJobs = new Map();
-        let thumbCacheLoaded = false;
-        let thumbSaveTimer = null;
+        let thumbIndex = {};
+        let thumbIndexLoaded = false;
+        let thumbIndexSaveTimer = null;
 
-        function thumbKeyFor(item) {
+        function thumbBaseKeyFor(item) {
             const raw = item && item.images && item.images[0];
             if (!raw || typeof raw !== 'string') return null;
-            return `${item.id}:${raw.length}:${raw.slice(-24)}`;
+            return `${item.id}:${raw.length}:${raw.slice(-24)}:960`;
         }
 
-        async function loadThumbCache() {
-            if (thumbCacheLoaded) return;
-            thumbCacheLoaded = true;
+        function thumbCacheKey(baseKey, ext) {
+            return `${baseKey}.${ext}`;
+        }
+
+        async function loadThumbIndex() {
+            if (thumbIndexLoaded) return;
+            thumbIndexLoaded = true;
             try {
-                const stored = await idbGet(THUMBS_STORAGE_KEY);
+                const stored = await idbGet(THUMB_INDEX_KEY);
                 if (stored && typeof stored === 'object') {
-                    Object.entries(stored).forEach(([k, v]) => {
-                        if (v instanceof Blob) {
-                            thumbBlobCache.set(k, v);
-                            thumbUrlCache.set(k, URL.createObjectURL(v));
-                        } else if (typeof v === 'string' && v.startsWith('data:image/')) {
-                            thumbUrlCache.set(k, v);
-                        }
-                    });
+                    thumbIndex = stored;
+                }
+                for (const legacyKey of ['haema_diary_thumbs_v1', 'haema_diary_thumbs_v2', 'haema_diary_thumbs_v3']) {
+                    idbDelete(legacyKey).catch(() => {});
                 }
             } catch (e) {}
         }
 
-        function scheduleThumbCacheSave() {
-            clearTimeout(thumbSaveTimer);
-            thumbSaveTimer = setTimeout(async () => {
+        function scheduleThumbIndexSave() {
+            clearTimeout(thumbIndexSaveTimer);
+            thumbIndexSaveTimer = setTimeout(async () => {
                 try {
-                    const validKeys = new Set();
-                    diaries.forEach(d => {
-                        const k = thumbKeyFor(d);
-                        if (k) validKeys.add(k);
-                    });
-                    const out = {};
-                    for (const [k, blob] of thumbBlobCache.entries()) {
-                        if (validKeys.has(k)) {
-                            out[k] = blob;
-                        } else {
-                            thumbBlobCache.delete(k);
-                            const oldUrl = thumbUrlCache.get(k);
-                            if (oldUrl && oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl);
-                            thumbUrlCache.delete(k);
-                        }
-                    }
-                    await idbSet(THUMBS_STORAGE_KEY, out);
+                    await enforceThumbCacheLimit();
+                    await idbSet(THUMB_INDEX_KEY, thumbIndex);
                 } catch (e) {}
-            }, 1200);
+            }, 800);
         }
 
-        function makeTimelineThumbBlob(dataUrl, maxSize = TIMELINE_THUMB_MAX, quality = TIMELINE_THUMB_QUALITY) {
+        async function enforceThumbCacheLimit() {
+            const entries = Object.entries(thumbIndex);
+            let totalBytes = entries.reduce((sum, [, meta]) => sum + (meta && meta.size ? meta.size : 0), 0);
+            if (totalBytes <= TIMELINE_THUMB_CACHE_MAX_BYTES) return;
+            entries.sort((a, b) => (a[1]?.lastUsedAt || 0) - (b[1]?.lastUsedAt || 0));
+            for (const [k, meta] of entries) {
+                if (totalBytes <= TIMELINE_THUMB_CACHE_MAX_BYTES) break;
+                delete thumbIndex[k];
+                totalBytes -= (meta && meta.size ? meta.size : 0);
+                try { await idbDelete(THUMB_ITEM_PREFIX + k); } catch (e) {}
+            }
+        }
+
+        function canvasToBlobTyped(canvas, mime, quality) {
+            return new Promise((resolve) => {
+                if (!canvas.toBlob) { resolve(null); return; }
+                try {
+                    canvas.toBlob((blob) => resolve(blob || null), mime, quality);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        function makeTimelineThumbBlob(dataUrl, maxSize = TIMELINE_THUMB_MAX) {
             return new Promise((resolve) => {
                 const img = new Image();
-                img.onload = () => {
+                img.onload = async () => {
                     const w = img.naturalWidth || img.width;
                     const h = img.naturalHeight || img.height;
-                    if (!w || !h) {
-                        resolve(null);
-                        return;
-                    }
-                    const scale = Math.max(w, h) > maxSize ? (maxSize / Math.max(w, h)) : 1;
+                    if (!w || !h) { resolve(null); return; }
+                    const maxEdge = Math.max(w, h);
+                    const scale = maxEdge > maxSize ? (maxSize / maxEdge) : 1;
                     const tw = Math.max(1, Math.round(w * scale));
                     const th = Math.max(1, Math.round(h * scale));
                     const canvas = document.createElement('canvas');
                     canvas.width = tw;
                     canvas.height = th;
                     const ctx = canvas.getContext('2d');
-                    if (!ctx) {
-                        resolve(null);
-                        return;
-                    }
+                    if (!ctx) { resolve(null); return; }
                     ctx.imageSmoothingEnabled = true;
                     ctx.imageSmoothingQuality = 'high';
                     ctx.drawImage(img, 0, 0, tw, th);
-                    try {
-                        if (canvas.toBlob) {
-                            canvas.toBlob((blob) => resolve(blob || null), 'image/jpeg', quality);
-                        } else {
-                            resolve(null);
-                        }
-                    } catch (e) {
-                        resolve(null);
+
+                    let blob = await canvasToBlobTyped(canvas, 'image/webp', TIMELINE_THUMB_WEBP_QUALITY);
+                    if (!blob || blob.type !== 'image/webp') {
+                        blob = await canvasToBlobTyped(canvas, 'image/jpeg', TIMELINE_THUMB_JPEG_QUALITY);
                     }
+                    if (!blob || !blob.type) { resolve(null); return; }
+                    const mime = blob.type;
+                    const ext = mime === 'image/webp' ? 'webp' : 'jpg';
+                    resolve({ blob, mime, ext });
                 };
                 img.onerror = () => resolve(null);
                 img.src = dataUrl;
             });
         }
 
-        function getTimelineThumb(item) {
-            const key = thumbKeyFor(item);
-            const raw = item && item.images && item.images[0];
-            if (!key || !raw) return Promise.resolve('');
-            if (thumbUrlCache.has(key)) return Promise.resolve(thumbUrlCache.get(key));
-            if (thumbPendingJobs.has(key)) return thumbPendingJobs.get(key);
-            const job = makeTimelineThumbBlob(raw).then((blob) => {
-                thumbPendingJobs.delete(key);
-                if (blob) {
-                    const url = URL.createObjectURL(blob);
-                    thumbBlobCache.set(key, blob);
-                    thumbUrlCache.set(key, url);
-                    scheduleThumbCacheSave();
-                    return url;
-                }
-                thumbUrlCache.set(key, raw);
-                return raw;
-            }).catch(() => {
-                thumbPendingJobs.delete(key);
-                return raw;
-            });
-            thumbPendingJobs.set(key, job);
-            return job;
+        function findIndexedThumbKey(baseKey) {
+            for (const ext of ['webp', 'jpg']) {
+                const k = thumbCacheKey(baseKey, ext);
+                if (thumbIndex[k]) return k;
+            }
+            return null;
         }
 
-        function applyTimelineImgSrc(img, src) {
-            if (!img || !src || img.getAttribute('src') === src) return;
-            img.setAttribute('src', src);
+        async function loadOrBuildTimelineThumb(item) {
+            const baseKey = thumbBaseKeyFor(item);
+            const raw = item && item.images && item.images[0];
+            if (!baseKey || !raw) return { src: '', isObjectUrl: false };
+
+            if (!thumbIndexLoaded) await loadThumbIndex();
+            const existingKey = findIndexedThumbKey(baseKey);
+            if (existingKey) {
+                try {
+                    const rec = await idbGet(THUMB_ITEM_PREFIX + existingKey);
+                    if (rec && rec.blob instanceof Blob && (rec.mime === 'image/webp' || rec.mime === 'image/jpeg')) {
+                        thumbIndex[existingKey].lastUsedAt = Date.now();
+                        scheduleThumbIndexSave();
+                        return { src: URL.createObjectURL(rec.blob), isObjectUrl: true, mime: rec.mime, ext: rec.ext };
+                    }
+                } catch (e) {}
+            }
+
+            if (thumbPendingJobs.has(baseKey)) {
+                const res = await thumbPendingJobs.get(baseKey);
+                if (res && res.blob instanceof Blob) {
+                    return { src: URL.createObjectURL(res.blob), isObjectUrl: true, mime: res.mime, ext: res.ext };
+                }
+                return { src: raw, isObjectUrl: false };
+            }
+
+            const job = makeTimelineThumbBlob(raw).then(async (res) => {
+                thumbPendingJobs.delete(baseKey);
+                if (res && res.blob instanceof Blob) {
+                    const cKey = thumbCacheKey(baseKey, res.ext);
+                    const rec = { blob: res.blob, mime: res.mime, ext: res.ext };
+                    thumbIndex[cKey] = { size: res.blob.size, mime: res.mime, ext: res.ext, lastUsedAt: Date.now() };
+                    try { await idbSet(THUMB_ITEM_PREFIX + cKey, rec); } catch (e) {}
+                    scheduleThumbIndexSave();
+                    return res;
+                }
+                return null;
+            }).catch(() => {
+                thumbPendingJobs.delete(baseKey);
+                return null;
+            });
+            thumbPendingJobs.set(baseKey, job);
+            const built = await job;
+            if (built && built.blob instanceof Blob) {
+                return { src: URL.createObjectURL(built.blob), isObjectUrl: true, mime: built.mime, ext: built.ext };
+            }
+            return { src: raw, isObjectUrl: false };
+        }
+
+        function releaseTimelineImgUrl(img) {
+            if (!img) return;
+            const prevUrl = img.dataset.tlObjUrl;
+            if (img.hasAttribute('src')) img.removeAttribute('src');
+            if (prevUrl && prevUrl.startsWith('blob:')) {
+                try { URL.revokeObjectURL(prevUrl); } catch (e) {}
+            }
+            delete img.dataset.tlObjUrl;
+        }
+
+        function applyTimelineImgResult(img, result) {
+            if (!img || !result || !result.src) return;
+            releaseTimelineImgUrl(img);
+            if (result.isObjectUrl) img.dataset.tlObjUrl = result.src;
+            img.setAttribute('src', result.src);
             if (typeof img.decode === 'function') {
                 img.decode().catch(() => {});
             }
@@ -1653,26 +1864,34 @@
                     const img = entry.target;
                     const idx = Number(img.getAttribute('data-tl-idx'));
                     const item = timelineState.items[idx];
-                    const key = thumbKeyFor(item);
-                    if (!key) return;
+                    const baseKey = thumbBaseKeyFor(item);
+                    if (!baseKey) return;
                     if (entry.isIntersecting) {
+                        if (img.dataset.tlActive === '1' && img.getAttribute('src')) return;
                         img.dataset.tlActive = '1';
-                        if (thumbUrlCache.has(key)) {
-                            applyTimelineImgSrc(img, thumbUrlCache.get(key));
-                        } else {
-                            getTimelineThumb(item).then((thumbUrl) => {
-                                if (img.dataset.tlActive === '1' && img.isConnected && thumbUrl) {
-                                    applyTimelineImgSrc(img, thumbUrl);
-                                }
-                            });
-                        }
+                        loadOrBuildTimelineThumb(item).then((result) => {
+                            if (img.dataset.tlActive === '1' && img.isConnected && result && result.src) {
+                                applyTimelineImgResult(img, result);
+                            } else if (result && result.isObjectUrl && result.src) {
+                                try { URL.revokeObjectURL(result.src); } catch (e) {}
+                            }
+                        });
                     } else {
                         img.dataset.tlActive = '0';
-                        if (img.hasAttribute('src')) img.removeAttribute('src');
+                        releaseTimelineImgUrl(img);
                     }
                 });
-            }, { root: subView, rootMargin: '1500px 0px' });
+            }, { root: subView, rootMargin: '700px 0px' });
             return timelineState.imgObserver;
+        }
+
+        function restoreTimelineScroll(targetScrollTop) {
+            const subView = document.getElementById('timelineSubView');
+            if (!subView || !targetScrollTop) return;
+            while (timelineState.renderedCount < timelineState.items.length && subView.scrollHeight < targetScrollTop + subView.clientHeight) {
+                appendTimelineBatch();
+            }
+            subView.scrollTop = targetScrollTop;
         }
 
         function timelineItemHtml(d, idx) {
@@ -1731,8 +1950,8 @@
                         const idx = Number(img.getAttribute('data-tl-idx'));
                         const item = timelineState.items[idx];
                         if (item && item.images && item.images[0]) {
-                            getTimelineThumb(item).then((thumb) => {
-                                if (img.isConnected && thumb) img.setAttribute('src', thumb);
+                            loadOrBuildTimelineThumb(item).then((res) => {
+                                if (img.isConnected && res && res.src) applyTimelineImgResult(img, res);
                             });
                         }
                     }
@@ -1788,6 +2007,7 @@
             }
 
             if (timelineState.imgObserver) timelineState.imgObserver.disconnect();
+            listEl.querySelectorAll('.tl-lazy-img').forEach(releaseTimelineImgUrl);
             timelineState.items = filtered;
             timelineState.renderedCount = 0;
             listEl.innerHTML = '';
@@ -1821,6 +2041,7 @@
                     openEditorView(existing.id);
                     return;
                 }
+                editorInitialSnapshot = null;
                 editorState.id = null;
                 editorState.content = '';
                 editorState.time = '';
@@ -1841,22 +2062,38 @@
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('editorView').classList.add('hidden');
             document.getElementById('moodPickerView').classList.remove('hidden');
-            pushNavState('moodPicker');
+            if (getTopNav().view !== 'moodPicker') {
+                pushNavFrame({ view: 'moodPicker', diaryId: editorState.id || null, modal: null });
+            }
         }
 
         function closeMoodPicker(fromBack = false) {
-            document.getElementById('moodPickerView').classList.add('hidden');
-            if (editorState.id || document.getElementById('editorContentInput').value.trim()) {
-                document.getElementById('editorView').classList.remove('hidden');
-            pushNavState('editor');
-            } else {
-                document.getElementById('mainView').classList.remove('hidden');
+            if (!fromBack && getTopNav().view === 'moodPicker') {
+                requestNavBack();
+                return;
             }
+            document.getElementById('moodPickerView').classList.add('hidden');
         }
 
         function selectMoodAndOpenEditor(moodId) {
             editorState.mood = moodId;
             document.getElementById('moodPickerView').classList.add('hidden');
+            if (getTopNav().view === 'moodPicker') {
+                if (navStack.length >= 2 && navStack[navStack.length - 2].view === 'editor') {
+                    navStack.pop();
+                } else {
+                    navStack[navStack.length - 1] = { view: 'editor', diaryId: editorState.id || null, modal: null };
+                }
+            }
+            if (!editorInitialSnapshot) {
+                editorInitialSnapshot = {
+                    content: (editorState.content || '').trim(),
+                    mood: editorState.mood,
+                    date: editorState.date,
+                    imagesLen: (editorState.images || []).length,
+                    images: [...(editorState.images || [])]
+                };
+            }
             renderEditorView();
         }
 
@@ -1878,6 +2115,14 @@
                 photoRatio: target.photoRatio || '1:1',
                 content: target.content
             };
+            editorInitialSnapshot = {
+                content: (target.content || '').trim(),
+                mood: target.mood,
+                date: target.date,
+                imagesLen: (target.images || []).length,
+                images: [...(target.images || [])]
+            };
+            pushNavFrame({ view: 'editor', diaryId: target.id, modal: null });
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('detailModal').classList.add('hidden');
             renderEditorView();
@@ -1996,11 +2241,16 @@
         }
 
         function closeEditorView() {
+            if (getTopNav().view === 'editor') {
+                requestNavBack();
+                return;
+            }
             document.getElementById('editorView').classList.add('hidden');
             document.getElementById('mainView').classList.remove('hidden');
         }
 
         function saveCurrentDiary() {
+            editorInitialSnapshot = null;
             const content = document.getElementById('editorContentInput').value.trim();
             if (!content && editorState.images.length === 0) return showToast('일기 내용을 입력해주세요.');
             if (editorState.id) {
@@ -2032,15 +2282,27 @@
                 showToast('일기가 저장되었습니다.');
             }
             saveToStorage(true);
-            closeEditorView();
-            if (mainSubView === 'calendar') renderCalendar();
-            else renderTimeline();
+            if (getTopNav().view === 'editor') {
+                navStack.pop();
+                if (getTopNav().modal === 'detail') navStack.pop();
+                const baseTop = getTopNav();
+                applyNavTopUI({ view: 'editor', modal: null }, baseTop);
+                if (baseTop.view === 'calendar') renderCalendar();
+                else {
+                    renderTimeline();
+                    if (typeof baseTop.scrollTop === 'number') restoreTimelineScroll(baseTop.scrollTop);
+                }
+            } else {
+                closeEditorView();
+                if (mainSubView === 'calendar') renderCalendar();
+                else renderTimeline();
+            }
         }
 
         // 8. 상세 보기 & 삭제
-        function openDetailModal(id) {
+        function renderDetailModalDOM(id) {
             const d = diaries.find(x => x.id === id);
-            if (!d) return;
+            if (!d) return false;
             const info = formatDateKorean(d.date);
             document.getElementById('detailMoodIcon').innerHTML = getEmotionSvg(d.mood, 56);
             document.getElementById('detailDate').textContent = info.full;
@@ -2067,42 +2329,56 @@
 
             document.getElementById('detailEditBtn').onclick = () => openEditorView(d.id);
             document.getElementById('detailDeleteBtn').onclick = () => confirmDelete(d.id);
+            return true;
+        }
+
+        function openDetailModal(id) {
+            if (!renderDetailModalDOM(id)) return;
+            const baseView = mainSubView === 'timeline' ? 'timeline' : 'calendar';
+            pushNavFrame({ view: baseView, diaryId: id, modal: 'detail' });
             document.getElementById('detailModal').classList.remove('hidden');
-            pushNavState('detail');
         }
 
         function closeDetailModal() {
+            if (getTopNav().modal === 'detail') {
+                requestNavBack();
+                return;
+            }
             document.getElementById('detailModal').classList.add('hidden');
         }
 
         function confirmDelete(id) {
+            const top = getTopNav();
+            pushNavFrame({ view: top.view, diaryId: id, modal: 'delete' });
             document.getElementById('confirmDeleteBtn').onclick = () => {
                 diaries = diaries.filter(d => d.id !== id);
                 saveToStorage(false);
-                closeDeleteModal();
-                closeDetailModal();
-                if (mainSubView === 'calendar') renderCalendar();
-                else renderTimeline();
+                if (getTopNav().modal === 'delete') navStack.pop();
+                if (getTopNav().modal === 'detail') navStack.pop();
+                document.getElementById('deleteModal').classList.add('hidden');
+                document.getElementById('detailModal').classList.add('hidden');
+                const curTop = getTopNav();
+                if (curTop.view === 'calendar') renderCalendar();
+                else {
+                    renderTimeline();
+                    if (typeof curTop.scrollTop === 'number') restoreTimelineScroll(curTop.scrollTop);
+                }
                 showToast('일기가 삭제되었습니다.');
             };
             document.getElementById('deleteModal').classList.remove('hidden');
         }
 
         function closeDeleteModal() {
+            if (getTopNav().modal === 'delete') {
+                requestNavBack();
+                return;
+            }
             document.getElementById('deleteModal').classList.add('hidden');
         }
 
         // 9. 설정 화면 제어
-        let settingsDirect = false; // 메인 상단 버튼으로 하위 페이지에 바로 진입했는지
-        function openSettingsView(sub = 'menu') {
-            settingsDirect = (sub !== 'menu');
-            pushNavState('settings');
-            document.getElementById('mainView').classList.add('hidden');
-            document.getElementById('settingsView').classList.remove('hidden');
-            openSettingsSub(sub);
-        }
-
-        function openSettingsSub(page) {
+        let settingsDirect = false;
+        function renderSettingsSubDOM(page) {
             settingsPage = page;
             ['settingsMenuPage', 'settingsFontPage', 'settingsPdfPage', 'settingsCloudPage'].forEach(id => {
                 document.getElementById(id).classList.add('hidden');
@@ -2125,14 +2401,32 @@
             }
         }
 
-        function settingsBack(fromBack = false) {
-            if (settingsPage !== 'menu' && !settingsDirect) openSettingsSub('menu');
-            else {
-                document.getElementById('settingsView').classList.add('hidden');
-                document.getElementById('mainView').classList.remove('hidden');
-                if (mainSubView === 'calendar') renderCalendar();
-                else renderTimeline();
+        function openSettingsView(sub = 'menu') {
+            settingsDirect = (sub !== 'menu');
+            pushNavFrame({ view: 'settings', diaryId: null, modal: null, settingsPage: 'menu' });
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('settingsView').classList.remove('hidden');
+            if (sub !== 'menu') {
+                openSettingsSub(sub);
+            } else {
+                renderSettingsSubDOM('menu');
             }
+        }
+
+        function openSettingsSub(page) {
+            if (page !== 'menu') {
+                pushNavFrame({ view: 'settings', diaryId: null, modal: null, settingsPage: page });
+            }
+            renderSettingsSubDOM(page);
+        }
+
+        function settingsBack(fromBack = false) {
+            if (getTopNav().view === 'settings') {
+                requestNavBack();
+                return;
+            }
+            document.getElementById('settingsView').classList.add('hidden');
+            document.getElementById('mainView').classList.remove('hidden');
         }
 
         function renderFontSettings() {
@@ -2775,10 +3069,11 @@
                 if (nextBtn) nextBtn.classList.toggle('hidden', n < 2 || cur >= n - 1);
             };
             track.onscroll = updateNav;
+            const top = getTopNav();
+            pushNavFrame({ view: top.view, diaryId: top.diaryId, modal: 'lightbox' });
             document.getElementById('lightboxModal').classList.remove('hidden');
             track.scrollTo({ left: idx * track.clientWidth, behavior: 'instant' });
             updateNav();
-            pushNavState('lightbox');
         }
         function stepLightbox(delta) {
             const track = lbTrack();
@@ -2899,6 +3194,10 @@
         })();
 
         function closeLightbox() {
+            if (getTopNav().modal === 'lightbox') {
+                requestNavBack();
+                return;
+            }
             document.getElementById('lightboxModal').classList.add('hidden');
         }
         let toastTimer = null;
