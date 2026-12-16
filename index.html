@@ -519,13 +519,16 @@
                     </button>
 
                     <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="syncUploadToGDrive(false)" class="py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition">
+                        <button type="button" onclick="syncUploadToGDrive(false, false)" class="py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition">
                             백업 (Drive 저장)
                         </button>
                         <button type="button" onclick="syncDownloadFromGDrive()" class="py-2.5 rounded-xl bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-600 text-stone-800 dark:text-stone-200 text-xs font-semibold hover:bg-stone-50 dark:hover:bg-stone-700 transition">
                             복원 (불러오기)
                         </button>
                     </div>
+                    <button type="button" onclick="syncUploadToGDrive(false, true)" class="w-full py-2 rounded-xl bg-stone-100 dark:bg-stone-800/80 text-stone-600 dark:text-stone-300 text-[11px] font-medium hover:bg-stone-200/70 dark:hover:bg-stone-700 transition">
+                        전체 기준 파일로 합치기 (delta 초기화)
+                    </button>
 
                     <div class="pt-2.5 border-t border-stone-200/80 dark:border-stone-800 flex items-center justify-between text-[11px] text-stone-500">
                         <span>로컬 파일 백업:</span>
@@ -2849,13 +2852,31 @@
             return (data.files && data.files.length > 0) ? data.files[0] : null;
         }
 
-        async function uploadJsonToGDrive(fileName, jsonString, onProgress = null) {
-            const existing = await findGDriveBackupFile(fileName, false);
+        async function listGDriveFilesMap(prefix) {
+            const safePrefix = prefix.replace(/'/g, "\\'");
+            const q = encodeURIComponent(`name contains '${safePrefix}' and trashed=false`);
+            const map = new Map();
+            try {
+                const res = await gdriveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=1000&fields=files(id,name,modifiedTime)`);
+                const data = await res.json();
+                for (const f of (data.files || [])) {
+                    if (f.name && !map.has(f.name)) map.set(f.name, f);
+                }
+            } catch (e) {}
+            return map;
+        }
+
+        function getDeltaFilename(baseFileName) {
+            return baseFileName.replace(/\.json$/i, '') + '_delta.json';
+        }
+
+        async function uploadBlobToGDrive(fileName, blobOrString, onProgress = null, existingMap = null) {
+            const existing = existingMap ? (existingMap.get(fileName) || null) : await findGDriveBackupFile(fileName, false);
             const metadata = { name: fileName, mimeType: 'application/json' };
-            const jsonBlob = new Blob([jsonString], { type: 'application/json' });
+            const jsonBlob = (blobOrString instanceof Blob) ? blobOrString : new Blob([blobOrString], { type: 'application/json' });
             const totalBytes = jsonBlob.size;
 
-            if (totalBytes <= 4 * 1024 * 1024) {
+            if (totalBytes <= 4 * 1024 * 1024 && typeof blobOrString === 'string') {
                 const boundary = 'haema_boundary_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
                 const body = [
                     `--${boundary}`,
@@ -2865,7 +2886,7 @@
                     `--${boundary}`,
                     'Content-Type: application/json; charset=UTF-8',
                     '',
-                    jsonString,
+                    blobOrString,
                     `--${boundary}--`
                 ].join('\r\n');
 
@@ -2879,230 +2900,160 @@
                 });
                 const uploaded = await res.json();
                 return { id: uploaded.id || (existing && existing.id), bytes: totalBytes };
-            } else {
-                const initUrl = existing
-                    ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=resumable&fields=id,name`
-                    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name';
-                const initRes = await gdriveFetch(initUrl, {
-                    method: existing ? 'PATCH' : 'POST',
-                    headers: {
-                        'Content-Type': 'application/json; charset=UTF-8',
-                        'X-Upload-Content-Type': 'application/json',
-                        'X-Upload-Content-Length': String(totalBytes)
-                    },
-                    body: JSON.stringify(metadata)
-                });
-                const sessionUri = initRes.headers.get('Location');
-                if (!sessionUri) throw new Error('대용량 업로드 세션을 시작하지 못했습니다.');
-
-                const chunkSize = 8 * 1024 * 1024;
-                let offset = 0;
-                let uploadedId = existing && existing.id;
-                while (offset < totalBytes) {
-                    const end = Math.min(offset + chunkSize, totalBytes);
-                    const chunk = jsonBlob.slice(offset, end);
-                    const chunkRes = await fetch(sessionUri, {
-                        method: 'PUT',
-                        headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}` },
-                        body: chunk
-                    });
-                    if (chunkRes.status !== 308 && !chunkRes.ok) {
-                        let errMsg = `HTTP ${chunkRes.status}`;
-                        try {
-                            const errJson = await chunkRes.json();
-                            if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
-                        } catch (e) {}
-                        throw new Error(errMsg);
-                    }
-                    if (chunkRes.ok) {
-                        try {
-                            const doneJson = await chunkRes.json();
-                            if (doneJson && doneJson.id) uploadedId = doneJson.id;
-                        } catch (e) {}
-                    }
-                    offset = end;
-                    if (onProgress) onProgress(Math.round((offset / totalBytes) * 100));
-                }
-                return { id: uploadedId, bytes: totalBytes };
             }
+
+            const initUrl = existing
+                ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=resumable&fields=id,name`
+                : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name';
+            const initRes = await gdriveFetch(initUrl, {
+                method: existing ? 'PATCH' : 'POST',
+                headers: {
+                    'Content-Type': 'application/json; charset=UTF-8',
+                    'X-Upload-Content-Type': 'application/json',
+                    'X-Upload-Content-Length': String(totalBytes)
+                },
+                body: JSON.stringify(metadata)
+            });
+            const sessionUri = initRes.headers.get('Location');
+            if (!sessionUri) throw new Error('대용량 업로드 세션을 시작하지 못했습니다.');
+
+            const chunkSize = 8 * 1024 * 1024;
+            let offset = 0;
+            let uploadedId = existing && existing.id;
+            while (offset < totalBytes) {
+                const end = Math.min(offset + chunkSize, totalBytes);
+                const chunk = jsonBlob.slice(offset, end);
+                const chunkRes = await fetch(sessionUri, {
+                    method: 'PUT',
+                    headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}` },
+                    body: chunk
+                });
+                if (chunkRes.status !== 308 && !chunkRes.ok) {
+                    let errMsg = `HTTP ${chunkRes.status}`;
+                    try {
+                        const errJson = await chunkRes.json();
+                        if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
+                    } catch (e) {}
+                    throw new Error(errMsg);
+                }
+                if (chunkRes.ok) {
+                    try {
+                        const doneJson = await chunkRes.json();
+                        if (doneJson && doneJson.id) uploadedId = doneJson.id;
+                    } catch (e) {}
+                }
+                offset = end;
+                if (onProgress) onProgress(Math.round((offset / totalBytes) * 100));
+            }
+            return { id: uploadedId, bytes: totalBytes };
         }
 
-        async function syncUploadToGDrive(isAuto = false) {
+        async function buildStreamingDiariesBlob() {
+            const parts = ['[\n'];
+            for (let i = 0; i < diaries.length; i++) {
+                const d = diaries[i];
+                const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                const entryObj = { ...stripDiaryMeta(d, imgs), images: imgs };
+                parts.push((i > 0 ? ',\n' : '') + JSON.stringify(entryObj));
+            }
+            parts.push('\n]');
+            return new Blob(parts, { type: 'application/json' });
+        }
+
+        function snapshotEntryUpdatedMap() {
+            const map = {};
+            for (const d of diaries) {
+                map[d.id] = d.updatedAt || 0;
+            }
+            return map;
+        }
+
+        async function syncUploadToGDrive(isAuto = false, forceFull = false) {
             if (!isAuto) saveGDriveInputsToConfig();
             if (!isGDriveTokenValid()) {
                 if (!isAuto) showDiagnostic('먼저 [Google 계정으로 로그인 및 연동]을 진행해주세요.', 'error');
                 return;
             }
             updateCloudStatusUI('syncing');
-            if (!isAuto) showDiagnostic('Google Drive에 일기를 분할 백업하는 중입니다...', 'info');
 
             try {
-                const fileName = getDatedBackupFilename(gdriveConfig.filename);
-                const chunkPrefix = fileName.replace(/\.json$/i, '');
-                const photoDiaries = diaries.filter(d => (d.photoCount || 0) > 0);
-                const photoDiaryMap = new Map(photoDiaries.map(d => [d.id, d]));
-                const TARGET_CHUNK_BYTES = 4 * 1024 * 1024;
-                const TARGET_CHUNK_ENTRIES = 20;
-
-                const prevState = gdriveConfig.lastDriveState;
-                const canIncremental = Boolean(
-                    isAuto &&
-                    prevState &&
-                    prevState.manifestName === fileName &&
-                    Array.isArray(prevState.photoChunks)
+                const baseFileName = getDatedBackupFilename(gdriveConfig.filename);
+                const deltaFileName = getDeltaFilename(baseFileName);
+                const existingMap = await listGDriveFilesMap(baseFileName.replace(/\.json$/i, ''));
+                const lastBase = gdriveConfig.lastBaseSync;
+                const canDelta = Boolean(
+                    !forceFull &&
+                    lastBase &&
+                    lastBase.baseFileName === baseFileName &&
+                    lastBase.entryUpdatedMap &&
+                    existingMap.has(baseFileName)
                 );
 
-                const photoChunks = [];
-                let totalBytesUploaded = 0;
+                if (canDelta) {
+                    if (!isAuto) showDiagnostic(`추가·수정된 일기만 "${deltaFileName}"에 저장 중입니다...`, 'info');
+                    const baseMap = lastBase.entryUpdatedMap;
+                    const currentIdSet = new Set(diaries.map(d => d.id));
+                    const dirtyDiaries = diaries.filter(d => (d.updatedAt || 0) > (baseMap[d.id] || 0));
+                    const deletedIds = Object.keys(baseMap).filter(id => !currentIdSet.has(id));
 
-                if (canIncremental) {
-                    const assignedIds = new Set();
-                    let maxChunkIdx = 0;
-
-                    for (const prevChunk of prevState.photoChunks) {
-                        const match = prevChunk.name && prevChunk.name.match(/\.photos\.(\d+)\.json$/i);
-                        if (match) maxChunkIdx = Math.max(maxChunkIdx, Number(match[1]) || 0);
-
-                        const prevSigs = prevChunk.entrySigs || {};
-                        const prevIds = Object.keys(prevSigs);
-                        if (prevIds.length === 0) continue;
-
-                        let chunkDirty = false;
-                        const keptIds = [];
-                        for (const eid of prevIds) {
-                            const cur = photoDiaryMap.get(eid);
-                            if (!cur) {
-                                chunkDirty = true;
-                            } else {
-                                const curSig = cur.photosSig || cur.coverSig || '';
-                                if (curSig !== prevSigs[eid]) chunkDirty = true;
-                                keptIds.push(eid);
-                                assignedIds.add(eid);
-                            }
-                        }
-
-                        if (!chunkDirty) {
-                            photoChunks.push(prevChunk);
-                        } else if (keptIds.length > 0) {
-                            const updatedEntries = {};
-                            const updatedSigs = {};
-                            for (const eid of keptIds) {
-                                const imgs = await getDiaryImages(eid);
-                                if (imgs && imgs.length) {
-                                    updatedEntries[eid] = imgs;
-                                    updatedSigs[eid] = computePhotosSig(imgs);
-                                }
-                            }
-                            if (Object.keys(updatedEntries).length > 0) {
-                                const payload = JSON.stringify({ format: 'haema-photo-chunk-v1', entries: updatedEntries });
-                                const res = await uploadJsonToGDrive(prevChunk.name, payload);
-                                totalBytesUploaded += res.bytes;
-                                photoChunks.push({
-                                    name: prevChunk.name,
-                                    fileId: res.id,
-                                    count: Object.keys(updatedEntries).length,
-                                    entrySigs: updatedSigs
-                                });
-                            }
-                        }
+                    const deltaParts = [
+                        '{\n"format":"haema-delta-v1","baseFile":' + JSON.stringify(baseFileName) +
+                        ',"updatedAt":' + Date.now() +
+                        ',"deletedIds":' + JSON.stringify(deletedIds) +
+                        ',"entries":['
+                    ];
+                    for (let i = 0; i < dirtyDiaries.length; i++) {
+                        const d = dirtyDiaries[i];
+                        const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                        deltaParts.push((i > 0 ? ',' : '') + JSON.stringify({ ...stripDiaryMeta(d, imgs), images: imgs }));
                     }
+                    deltaParts.push(']}');
+                    const deltaBlob = new Blob(deltaParts, { type: 'application/json' });
+                    const res = await uploadBlobToGDrive(deltaFileName, deltaBlob, (pct) => {
+                        if (!isAuto) showDiagnostic(`추가분 업로드 중... (${pct}%)`, 'info');
+                    }, existingMap);
 
-                    const newPhotoDiaries = photoDiaries.filter(d => !assignedIds.has(d.id));
-                    let currentEntries = {};
-                    let currentSigs = {};
-                    let currentBytes = 0;
-                    let currentCount = 0;
-                    let chunkIndex = maxChunkIdx + 1;
-
-                    const flushNewChunk = async () => {
-                        if (currentCount === 0) return;
-                        const chunkName = `${chunkPrefix}.photos.${chunkIndex}.json`;
-                        const payload = JSON.stringify({ format: 'haema-photo-chunk-v1', entries: currentEntries });
-                        const res = await uploadJsonToGDrive(chunkName, payload);
-                        totalBytesUploaded += res.bytes;
-                        photoChunks.push({ name: chunkName, fileId: res.id, count: currentCount, entrySigs: currentSigs });
-                        currentEntries = {};
-                        currentSigs = {};
-                        currentBytes = 0;
-                        currentCount = 0;
-                        chunkIndex++;
-                    };
-
-                    for (const d of newPhotoDiaries) {
-                        const imgs = await getDiaryImages(d.id);
-                        if (!imgs || !imgs.length) continue;
-                        const estBytes = imgs.reduce((s, x) => s + (x ? x.length : 0), 0);
-                        if (currentCount > 0 && (currentBytes + estBytes > TARGET_CHUNK_BYTES || currentCount >= TARGET_CHUNK_ENTRIES)) {
-                            await flushNewChunk();
-                        }
-                        currentEntries[d.id] = imgs;
-                        currentSigs[d.id] = computePhotosSig(imgs);
-                        currentBytes += estBytes;
-                        currentCount++;
+                    gdriveConfig.lastSyncedAt = Date.now();
+                    persistGDriveConfig();
+                    updateCloudStatusUI();
+                    updateLastBackupUI();
+                    if (!isAuto) {
+                        const sizeKb = (res.bytes / 1024).toFixed(1);
+                        showDiagnostic(`백업 완료! "${deltaFileName}"에 변경분 ${dirtyDiaries.length}편(${sizeKb}KB)만 저장했습니다. (기존 기준 파일 유지)`, 'success');
+                        showToast('추가분만 빠르게 백업되었습니다.');
                     }
-                    await flushNewChunk();
                 } else {
-                    let currentEntries = {};
-                    let currentSigs = {};
-                    let currentBytes = 0;
-                    let currentCount = 0;
-                    let chunkIndex = 1;
+                    if (!isAuto) showDiagnostic(`전체 기준 파일("${baseFileName}")을 생성·업로드 중입니다...`, 'info');
+                    const fullBlob = await buildStreamingDiariesBlob();
+                    const res = await uploadBlobToGDrive(baseFileName, fullBlob, (pct) => {
+                        if (!isAuto) showDiagnostic(`기준 파일 업로드 중... (${pct}%)`, 'info');
+                    }, existingMap);
 
-                    const flushPhotoChunk = async () => {
-                        if (currentCount === 0) return;
-                        const chunkName = `${chunkPrefix}.photos.${chunkIndex}.json`;
-                        const payload = JSON.stringify({ format: 'haema-photo-chunk-v1', entries: currentEntries });
-                        const res = await uploadJsonToGDrive(chunkName, payload);
-                        totalBytesUploaded += res.bytes;
-                        photoChunks.push({ name: chunkName, fileId: res.id, count: currentCount, entrySigs: currentSigs });
-                        currentEntries = {};
-                        currentSigs = {};
-                        currentBytes = 0;
-                        currentCount = 0;
-                        chunkIndex++;
-                    };
-
-                    for (let i = 0; i < photoDiaries.length; i++) {
-                        const d = photoDiaries[i];
-                        const imgs = await getDiaryImages(d.id);
-                        if (!imgs || !imgs.length) continue;
-                        const estBytes = imgs.reduce((s, x) => s + (x ? x.length : 0), 0);
-                        if (currentCount > 0 && (currentBytes + estBytes > TARGET_CHUNK_BYTES || currentCount >= TARGET_CHUNK_ENTRIES)) {
-                            await flushPhotoChunk();
-                        }
-                        currentEntries[d.id] = imgs;
-                        currentSigs[d.id] = computePhotosSig(imgs);
-                        currentBytes += estBytes;
-                        currentCount++;
-                        if (!isAuto) {
-                            const pct = Math.round(((i + 1) / photoDiaries.length) * 100);
-                            showDiagnostic(`Google Drive 사진 분할 업로드 중... (${i + 1}/${photoDiaries.length}편, ${pct}%)`, 'info');
-                        }
+                    if (existingMap.has(deltaFileName)) {
+                        const emptyDelta = JSON.stringify({
+                            format: 'haema-delta-v1',
+                            baseFile: baseFileName,
+                            updatedAt: Date.now(),
+                            deletedIds: [],
+                            entries: []
+                        });
+                        await uploadBlobToGDrive(deltaFileName, emptyDelta, null, existingMap);
                     }
-                    await flushPhotoChunk();
-                }
 
-                const manifestChunks = photoChunks.map(({ name, fileId, count }) => ({ name, fileId, count }));
-                const manifestPayload = JSON.stringify({
-                    format: 'haema-split-v1',
-                    version: 1,
-                    createdAt: Date.now(),
-                    diaries: diaries.map(d => stripDiaryMeta(d)),
-                    photoChunks: manifestChunks
-                });
-                const manifestRes = await uploadJsonToGDrive(fileName, manifestPayload);
-                totalBytesUploaded += manifestRes.bytes;
-
-                gdriveConfig.lastDriveState = { manifestName: fileName, photoChunks };
-                gdriveConfig.lastSyncedAt = Date.now();
-                persistGDriveConfig();
-                updateCloudStatusUI();
-                updateLastBackupUI();
-                if (!isAuto) {
-                    const sizeMb = (totalBytesUploaded / (1024 * 1024)).toFixed(1);
-                    const chunkInfo = photoChunks.length ? ` (사진 ${photoChunks.length}개 파일 분할)` : '';
-                    showDiagnostic(`Google Drive에 "${fileName}"${chunkInfo} 총 ${sizeMb}MB 백업이 완료되었습니다.`, 'success');
-                    showToast('Google Drive에 저장되었습니다.');
+                    gdriveConfig.lastBaseSync = {
+                        baseFileName,
+                        syncedAt: Date.now(),
+                        entryUpdatedMap: snapshotEntryUpdatedMap()
+                    };
+                    gdriveConfig.lastSyncedAt = Date.now();
+                    persistGDriveConfig();
+                    updateCloudStatusUI();
+                    updateLastBackupUI();
+                    if (!isAuto) {
+                        const sizeMb = (res.bytes / (1024 * 1024)).toFixed(1);
+                        showDiagnostic(`Google Drive에 "${baseFileName}" (${sizeMb}MB) 전체 기준 백업이 완료되었습니다. 다음부터는 추가분만 자동 반영됩니다.`, 'success');
+                        showToast('Google Drive에 저장되었습니다.');
+                    }
                 }
             } catch (err) {
                 updateCloudStatusUI('error');
@@ -3197,12 +3148,13 @@
                     return showDiagnostic(`Google Drive에서 "${baseName}" 백업 파일을 찾을 수 없습니다.`, 'error');
                 }
 
+                showDiagnostic(`기준 백업("${file.name}")을 내려받는 중입니다...`, 'info');
                 const res = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
                 const rawImported = await res.json();
                 const imported = parseBackupPayload(rawImported);
                 if (!imported) throw new Error('올바른 일기 백업 형식이 아닙니다.');
 
-                const addedCount = await mergeDiariesAndSaveEntries(imported);
+                let addedCount = await mergeDiariesAndSaveEntries(imported);
 
                 if (rawImported && rawImported.format === 'haema-split-v1' && Array.isArray(rawImported.photoChunks)) {
                     const totalChunks = rawImported.photoChunks.length;
@@ -3225,11 +3177,45 @@
                             if (idx !== -1) {
                                 diaries[idx].photoCount = imgs.length;
                                 diaries[idx].coverSig = computeCoverSig(imgs);
+                                diaries[idx].photosSig = computePhotosSig(imgs);
                             }
                         }
                     }
                 }
 
+                // 기준 파일이 array(단일 파일)인 경우 현재 상태를 기준 맵으로 기록
+                const baseSyncMap = {};
+                for (const item of imported) {
+                    if (item && item.id) baseSyncMap[item.id] = item.updatedAt || 0;
+                }
+
+                // 추가분(_delta.json) 파일이 있으면 이어서 병합
+                const deltaName = getDeltaFilename(file.name);
+                const deltaFile = await findGDriveBackupFile(deltaName, false);
+                if (deltaFile) {
+                    showDiagnostic(`추가분("${deltaName}")을 병합하는 중입니다...`, 'info');
+                    const deltaRes = await gdriveFetch(`https://www.googleapis.com/drive/v3/files/${deltaFile.id}?alt=media`);
+                    const deltaData = await deltaRes.json();
+                    if (deltaData && deltaData.format === 'haema-delta-v1') {
+                        if (Array.isArray(deltaData.entries) && deltaData.entries.length > 0) {
+                            addedCount += await mergeDiariesAndSaveEntries(deltaData.entries);
+                        }
+                        if (Array.isArray(deltaData.deletedIds) && deltaData.deletedIds.length > 0) {
+                            const delSet = new Set(deltaData.deletedIds);
+                            for (const delId of delSet) {
+                                await deleteDiaryEntryRecord(delId);
+                            }
+                            diaries = diaries.filter(d => !delSet.has(d.id));
+                        }
+                    }
+                }
+
+                gdriveConfig.lastBaseSync = {
+                    baseFileName: file.name,
+                    syncedAt: Date.now(),
+                    entryUpdatedMap: baseSyncMap
+                };
+                persistGDriveConfig();
                 await saveMetaOnly(false);
                 updateCloudStatusUI();
                 updateLastBackupUI();
