@@ -881,11 +881,22 @@
             initTheme();
             initFont();
             loadGDriveConfig();
+            const oauthReturn = consumeGDriveOAuthRedirect();
             initCalendarSwipe();
             initBackNavigation();
             updateCloudStatusUI();
             await loadDiaries();
             renderCalendar();
+            if (oauthReturn) {
+                openSettingsView('cloud');
+                if (oauthReturn.ok) {
+                    showDiagnostic('Google Drive 연결 성공! 이제 바로 백업/복원이 가능합니다.', 'success');
+                    showToast('Google Drive에 연결되었습니다.');
+                } else {
+                    updateCloudStatusUI('error');
+                    showDiagnostic(`로그인 실패: ${oauthReturn.error}`, 'error');
+                }
+            }
         });
 
         // ===== 화면 스택 기반 뒤로가기 처리 =====
@@ -2743,37 +2754,64 @@
             else { dot.classList.add('bg-stone-400'); text.textContent = 'Google Drive'; }
         }
 
+        const GDRIVE_OAUTH_PENDING_KEY = 'haema_gdrive_oauth_pending_v1';
+
+        function getGDriveRedirectUri() {
+            return window.location.origin + window.location.pathname;
+        }
+
+        function consumeGDriveOAuthRedirect() {
+            const hash = window.location.hash || '';
+            if (!hash || (!hash.includes('access_token=') && !hash.includes('error='))) {
+                try { localStorage.removeItem(GDRIVE_OAUTH_PENDING_KEY); } catch (e) {}
+                return null;
+            }
+            const params = new URLSearchParams(hash.slice(1));
+            const token = params.get('access_token');
+            const err = params.get('error');
+            const errDesc = params.get('error_description');
+            const wasPending = (() => {
+                try { return localStorage.getItem(GDRIVE_OAUTH_PENDING_KEY) === '1'; } catch (e) { return false; }
+            })();
+            try { localStorage.removeItem(GDRIVE_OAUTH_PENDING_KEY); } catch (e) {}
+            try {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+            } catch (e) {}
+
+            if (token) {
+                const expiresIn = Number(params.get('expires_in') || 3600);
+                gdriveConfig.accessToken = token;
+                gdriveConfig.tokenExpiresAt = Date.now() + Math.max(60, expiresIn - 60) * 1000;
+                persistGDriveConfig();
+                return { ok: true };
+            }
+            if (err && (wasPending || (params.get('state') || '').startsWith('haema_oauth_'))) {
+                return { ok: false, error: errDesc || err };
+            }
+            return null;
+        }
+
         function connectGoogleDrive() {
             saveGDriveInputsToConfig();
             if (!gdriveConfig.clientId) {
                 return showDiagnostic('Google OAuth Client ID를 먼저 입력해주세요.', 'error');
             }
-            if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
-                return showDiagnostic('Google 로그인 스크립트를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해주세요.', 'error');
+            if (!/^https?:$/.test(window.location.protocol)) {
+                return showDiagnostic('로컬 파일(file://)에서는 Google 로그인을 사용할 수 없습니다. 웹 주소(https://)에서 열어주세요.', 'error');
             }
-
-            try {
-                tokenClient = google.accounts.oauth2.initTokenClient({
-                    client_id: gdriveConfig.clientId,
-                    scope: GDRIVE_SCOPE,
-                    callback: (resp) => {
-                        if (resp.error) {
-                            showDiagnostic(`로그인 실패: ${resp.error_description || resp.error}`, 'error');
-                            updateCloudStatusUI('error');
-                            return;
-                        }
-                        gdriveConfig.accessToken = resp.access_token;
-                        gdriveConfig.tokenExpiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
-                        persistGDriveConfig();
-                        updateCloudStatusUI();
-                        showDiagnostic('Google Drive 연결 성공! 이제 바로 백업/복원이 가능합니다.', 'success');
-                        showToast('Google Drive에 연결되었습니다.');
-                    }
-                });
-                tokenClient.requestAccessToken({ prompt: 'consent' });
-            } catch (err) {
-                showDiagnostic(`초기화 오류: ${err.message}`, 'error');
-            }
+            const redirectUri = getGDriveRedirectUri();
+            const state = 'haema_oauth_' + Date.now();
+            try { localStorage.setItem(GDRIVE_OAUTH_PENDING_KEY, '1'); } catch (e) {}
+            const authParams = new URLSearchParams({
+                client_id: gdriveConfig.clientId,
+                redirect_uri: redirectUri,
+                response_type: 'token',
+                scope: GDRIVE_SCOPE,
+                include_granted_scopes: 'true',
+                prompt: 'consent',
+                state
+            });
+            window.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + authParams.toString());
         }
 
         async function gdriveFetch(url, options = {}) {
