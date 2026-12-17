@@ -1,15 +1,14 @@
 // Offline-first support for the Haema diary app on GitHub Pages.
-// Google sign-in and Drive API requests are intentionally left network-only.
+// Google sign-in and Drive/API requests are intentionally network-only.
 
-const CACHE_NAME = "haema-diary-v2";
+const CACHE_NAME = "haema-diary-v3";
 const APP_BASE = new URL("./", self.registration.scope);
 const ROOT_URL = APP_BASE.href;
 const INDEX_URL = new URL("index.html", APP_BASE).href;
 const MANIFEST_URL = new URL("manifest.json", APP_BASE).href;
 
-const APP_SHELL = [
+const OPTIONAL_APP_SHELL = [
   ROOT_URL,
-  INDEX_URL,
   MANIFEST_URL,
   new URL("icon-192.png", APP_BASE).href,
   new URL("icon-512.png", APP_BASE).href
@@ -32,14 +31,10 @@ function isGoogleAuthOrApi(url) {
   }
 
   // Do not cache Google Identity Services endpoints hosted on gstatic.
-  if (
+  return (
     (host === "gstatic.com" || host.endsWith(".gstatic.com")) &&
     url.pathname.includes("/_/gsi/")
-  ) {
-    return true;
-  }
-
-  return false;
+  );
 }
 
 function isWithinAppScope(url) {
@@ -63,8 +58,24 @@ async function putIfCacheable(cache, request, response) {
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // Cache the app shell and its installed-app metadata before activation.
-    await cache.addAll(APP_SHELL);
+
+    // The HTML document is essential. Optional metadata/icons must not
+    // prevent the new service worker from installing.
+    await cache.add(INDEX_URL);
+
+    await Promise.allSettled(
+      OPTIONAL_APP_SHELL.map(async (url) => {
+        try {
+          const response = await fetch(url, { cache: "reload" });
+          if (response.ok) {
+            await putIfCacheable(cache, url, response);
+          }
+        } catch (error) {
+          console.warn("Optional app-shell resource unavailable:", url, error);
+        }
+      })
+    );
+
     await self.skipWaiting();
   })());
 });
@@ -93,8 +104,10 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(request.url);
   const inAppScope = isWithinAppScope(requestUrl);
 
-  // Navigation: always try the newest page first, then fall back to the
-  // previously cached app shell when the device is offline.
+  // Never intercept Google authentication or API requests.
+  if (isGoogleAuthOrApi(requestUrl)) return;
+
+  // Navigation is network-first, with the cached app shell as offline fallback.
   if (request.mode === "navigate" && inAppScope) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -103,35 +116,34 @@ self.addEventListener("fetch", (event) => {
         const response = await fetch(request);
         if (response && response.ok) {
           await putIfCacheable(cache, request, response);
+          return response;
         }
-        return response;
       } catch (error) {
-        return (
-          await cache.match(request, { ignoreSearch: true }) ||
-          await cache.match(INDEX_URL) ||
-          await cache.match(ROOT_URL) ||
-          Response.error()
-        );
+        // Continue to the cached app shell below.
       }
+
+      return (
+        await cache.match(request, { ignoreSearch: true }) ||
+        await cache.match(INDEX_URL) ||
+        await cache.match(ROOT_URL) ||
+        Response.error()
+      );
     })());
     return;
   }
 
-  // Cache only static assets (scripts, styles, fonts and images).
-  // Same-origin API/data fetches and all Google authentication/Drive calls
-  // remain network-only and are never stored in Cache Storage.
+  // Cache only static resources. Same-origin API/data requests have an empty
+  // destination and therefore remain network-only.
   if (!STATIC_DESTINATIONS.has(request.destination)) return;
-  if (!inAppScope && isGoogleAuthOrApi(requestUrl)) return;
 
-  // External requests are eligible only when they are static resources.
-  // This lets Tailwind and Google Fonts work offline after their first load,
-  // while OAuth and Drive endpoints above stay untouched.
+  // Stale-while-revalidate: show a cached static resource immediately while
+  // refreshing it in the background. First visits still fetch from network.
   const cachePromise = caches.open(CACHE_NAME);
-  const refreshPromise = cachePromise
-    .then((cache) => fetch(request).then(async (response) => {
-      await putIfCacheable(cache, request, response);
-      return response;
-    }));
+  const refreshPromise = cachePromise.then(async (cache) => {
+    const response = await fetch(request);
+    await putIfCacheable(cache, request, response);
+    return response;
+  });
 
   event.waitUntil(refreshPromise.then(() => undefined).catch(() => undefined));
 
@@ -146,4 +158,3 @@ self.addEventListener("fetch", (event) => {
     }
   }));
 });
-
