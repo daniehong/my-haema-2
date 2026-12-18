@@ -190,6 +190,7 @@
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
         }
+        .dark .emotion-icon { filter: saturate(1.35) brightness(0.92) contrast(1.04); }
     </style>
 </head>
 <body class="bg-stone-200/70 dark:bg-stone-950 text-stone-800 dark:text-stone-200 min-h-[100dvh] flex items-center justify-center sm:p-4 antialiased selection:bg-amber-200 dark:selection:bg-amber-900">
@@ -953,7 +954,7 @@
             const eId = mapLegacyMood(emotionId);
             const em = EMOTIONS.find(e => e.id === eId) || EMOTIONS[0];
             const dataUri = EMOTION_IMG_DATA[eId] || EMOTION_IMG_DATA.joy;
-            return `<img src="${dataUri}" alt="${em.label}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;display:inline-block;flex-shrink:0;" draggable="false">`;
+            return `<img class="emotion-icon" src="${dataUri}" alt="${em.label}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;display:inline-block;flex-shrink:0;" draggable="false">`;
         }
 
         // 2. 초기화
