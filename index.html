@@ -190,6 +190,10 @@
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
         }
+        @keyframes filterSheetUp {
+            from { transform: translate3d(0, 100%, 0); }
+            to { transform: translate3d(0, 0, 0); }
+        }
     </style>
 </head>
 <body class="bg-stone-200/70 dark:bg-stone-950 text-stone-800 dark:text-stone-200 min-h-[100dvh] flex items-center justify-center sm:p-4 antialiased selection:bg-amber-200 dark:selection:bg-amber-900">
@@ -265,7 +269,15 @@
                         class="w-36 px-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs outline-none focus:border-stone-400 transition">
                 </div>
 
-                <div id="timelineFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-sb pb-3 -mt-1 shrink-0"></div>
+                <div id="timelineFilterRow" class="flex items-center gap-2 pb-2.5 -mt-1 shrink-0">
+                    <div id="timelineFilterBar" class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-sb"></div>
+                    <button type="button" id="openFilterSheetBtn" onclick="openFilterSheet()" class="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-[11px] font-semibold text-stone-700 dark:text-stone-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-amber-300 transition">
+                        <svg class="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                        <span>전체 필터</span>
+                        <span id="filterBadgeCount" class="hidden min-w-[16px] h-4 px-1 rounded-full bg-[#E5A44C] text-white text-[10px] font-bold flex items-center justify-center"></span>
+                    </button>
+                </div>
+                <div id="timelineResultCount" class="hidden text-[11px] font-medium text-stone-500 dark:text-stone-400 pb-2 shrink-0"></div>
                 <div id="timelineList" class="divide-y divide-dashed divide-stone-300 dark:divide-stone-700"></div>
                 <div id="timelineLoadMore" class="h-4"></div>
 
@@ -669,6 +681,42 @@
                     <div id="detailTags" class="hidden flex flex-wrap gap-1.5 mb-4"></div>
                     <div id="detailImages" class="grid gap-2"></div>
                 </div>
+            </div>
+        </div>
+
+        <!-- 상세 필터 바텀시트 모달 -->
+        <div id="filterSheetModal" onclick="if (event.target === this) closeFilterSheet()" class="absolute inset-0 z-50 hidden bg-black/45 flex items-end justify-center">
+            <div onclick="event.stopPropagation()" class="w-full bg-[#FAF8F5] dark:bg-stone-900 rounded-t-3xl shadow-xl border-t border-stone-200/80 dark:border-stone-800 px-5 pt-3 pb-6 max-h-[82%] flex flex-col safe-bottom" style="animation: filterSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform;">
+                <div class="w-10 h-1 rounded-full bg-stone-300 dark:bg-stone-600 mx-auto mb-3 shrink-0"></div>
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                    <h3 class="text-sm font-bold text-stone-800 dark:text-stone-100">상세 필터</h3>
+                    <button type="button" onclick="resetFilterDraft()" class="text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-amber-600 dark:hover:text-amber-400 transition">초기화</button>
+                </div>
+                <div class="overflow-y-auto no-sb space-y-5 pr-0.5 flex-1">
+                    <div>
+                        <div class="text-xs font-bold text-stone-700 dark:text-stone-200 mb-2.5">감정</div>
+                        <div id="filterSheetMoodGrid" class="grid grid-cols-5 gap-2"></div>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-stone-700 dark:text-stone-200 mb-2.5">태그</div>
+                        <div id="filterSheetTagGrid" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div class="divide-y divide-stone-200/70 dark:divide-stone-800 border-t border-stone-200/70 dark:border-stone-800 pt-1">
+                        <div onclick="toggleFilterDraftBool('photoOnly')" class="flex items-center justify-between py-3 cursor-pointer select-none">
+                            <span class="text-xs font-semibold text-stone-700 dark:text-stone-200">사진만 보기</span>
+                            <button type="button" id="filterPhotoToggle" role="switch" aria-checked="false" onclick="event.stopPropagation(); toggleFilterDraftBool('photoOnly')" class="relative w-11 h-6 rounded-full bg-stone-200 dark:bg-stone-700 transition-colors">
+                                <span id="filterPhotoKnob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+                            </button>
+                        </div>
+                        <div onclick="toggleFilterDraftBool('starredOnly')" class="flex items-center justify-between py-3 cursor-pointer select-none">
+                            <span class="text-xs font-semibold text-stone-700 dark:text-stone-200">즐겨찾기만 보기</span>
+                            <button type="button" id="filterStarToggle" role="switch" aria-checked="false" onclick="event.stopPropagation(); toggleFilterDraftBool('starredOnly')" class="relative w-11 h-6 rounded-full bg-stone-200 dark:bg-stone-700 transition-colors">
+                                <span id="filterStarKnob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" onclick="applyFilterSheet()" class="mt-4 w-full py-3 rounded-2xl bg-[#E5A44C] hover:bg-[#D9922B] active:scale-[0.99] text-white text-sm font-bold shadow-sm transition shrink-0">필터 적용하기</button>
             </div>
         </div>
 
@@ -1144,6 +1192,10 @@
             if (prevTop && prevTop.modal === 'monthPicker' && nextTop.modal !== 'monthPicker') {
                 document.getElementById('monthPickerModal').classList.add('hidden');
             }
+            if (prevTop && prevTop.modal === 'filterSheet' && nextTop.modal !== 'filterSheet') {
+                document.getElementById('filterSheetModal').classList.add('hidden');
+                cachedFilterTags = null;
+            }
             if (prevTop && prevTop.modal === 'detail' && nextTop.modal !== 'detail') {
                 document.getElementById('detailModal').classList.add('hidden');
             }
@@ -1398,10 +1450,23 @@
             return out;
         }
 
+        const diaryTagsCache = new Map();
+
         function getDiaryAllTags(d) {
             if (!d) return [];
-            const combined = [...normalizeTags(d.tags), ...extractHashtags(d.content || '')];
-            return normalizeTags(combined);
+            const rawTags = Array.isArray(d.tags) ? d.tags : [];
+            const content = d.content || '';
+            const hasHash = content.indexOf('#') !== -1;
+            if (!rawTags.length && !hasHash) return [];
+            const cacheKey = `${d.updatedAt || 0}:${content.length}:${rawTags.join('\n')}`;
+            if (d.id) {
+                const cached = diaryTagsCache.get(d.id);
+                if (cached && cached.key === cacheKey) return cached.tags;
+            }
+            const combined = hasHash ? [...normalizeTags(rawTags), ...extractHashtags(content)] : normalizeTags(rawTags);
+            const result = hasHash ? normalizeTags(combined) : combined;
+            if (d.id) diaryTagsCache.set(d.id, { key: cacheKey, tags: result });
+            return result;
         }
 
         function getStarSvg(filled, size = 18) {
@@ -2362,7 +2427,8 @@
             const subView = document.getElementById('timelineSubView');
             const kw = document.getElementById('timelineSearchInput').value.trim().toLowerCase();
             renderTimelineFilterBar();
-            listEl.classList.toggle('no-anim', !!kw || !!timelineFilter.mood || timelineFilter.photoOnly || timelineFilter.starredOnly || !!timelineFilter.tag);
+            const hasActiveFilter = !!kw || getActiveTimelineFilterCount() > 0;
+            listEl.classList.toggle('no-anim', hasActiveFilter);
             updateTodayBtn();
             bindTimelineScroll();
 
@@ -2383,11 +2449,23 @@
             if (timelineState.imgObserver) timelineState.imgObserver.disconnect();
             listEl.querySelectorAll('.tl-lazy-img').forEach(releaseTimelineImgUrl);
             if (timelineFilter.starredOnly) filtered = filtered.filter(d => Boolean(d.starred));
-            if (timelineFilter.mood) filtered = filtered.filter(d => d.mood === timelineFilter.mood);
+            if (timelineFilter.moods && timelineFilter.moods.length > 0) filtered = filtered.filter(d => timelineFilter.moods.includes(d.mood));
             if (timelineFilter.photoOnly) filtered = filtered.filter(d => (d.photoCount || 0) > 0);
-            if (timelineFilter.tag) {
-                const want = timelineFilter.tag.toLowerCase();
-                filtered = filtered.filter(d => getDiaryAllTags(d).some(t => t.toLowerCase() === want));
+            if (timelineFilter.tags && timelineFilter.tags.length > 0) {
+                const wants = timelineFilter.tags.map(t => t.toLowerCase());
+                filtered = filtered.filter(d => {
+                    const entryTags = getDiaryAllTags(d).map(t => t.toLowerCase());
+                    return wants.every(w => entryTags.includes(w));
+                });
+            }
+            const countEl = document.getElementById('timelineResultCount');
+            if (countEl) {
+                if (hasActiveFilter) {
+                    countEl.textContent = `검색 결과 (${filtered.length}개)`;
+                    countEl.classList.remove('hidden');
+                } else {
+                    countEl.classList.add('hidden');
+                }
             }
             timelineState.items = filtered;
             timelineState.renderedCount = 0;
@@ -2605,6 +2683,7 @@
         }
 
         function handleEditorTagKeydown(e) {
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
                 e.preventDefault();
                 commitEditorTagInput();
@@ -2743,6 +2822,7 @@
 
                 editorInitialSnapshot = null;
                 showToast(orig ? '일기가 수정되었습니다.' : '일기가 저장되었습니다.');
+                diaryTagsCache.delete(targetId);
                 purgeThumbsForDiary(targetId, thumbBaseKeyFor(meta));
             } catch (e) {
                 logAppError('saveCurrentDiary', e);
@@ -2855,7 +2935,7 @@
         }
 
         function jumpToTagFromDetail(tag) {
-            timelineFilter = { mood: '', photoOnly: false, starredOnly: false, tag };
+            timelineFilter = { moods: [], photoOnly: false, starredOnly: false, tags: tag ? [tag] : [] };
             if (getTopNav().modal === 'detail') navStack.pop();
             document.getElementById('detailModal').classList.add('hidden');
             if (getTopNav().view !== 'timeline') {
@@ -2902,6 +2982,7 @@
                         showToast('삭제 저장에 실패해 중단했습니다.');
                         return;
                     }
+                    diaryTagsCache.delete(id);
                     purgeThumbsForDiary(id);
                     if (getTopNav().modal === 'delete') navStack.pop();
                     if (getTopNav().modal === 'detail') navStack.pop();
@@ -3944,6 +4025,7 @@
                     entryYearMap: baseYearMap,
                     syncedYears: restoredYears
                 };
+                diaryTagsCache.clear();
                 persistGDriveConfig();
                 await saveMetaOnly(false);
                 updateCloudStatusUI();
@@ -4375,14 +4457,40 @@
                 + `<div class="p-4 rounded-2xl bg-white dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700 space-y-2.5"><div class="text-xs font-bold text-stone-800 dark:text-stone-100">감정 분포</div>${rows || '<div class="py-6 text-center text-xs text-stone-400">이 기간에 기록이 없어요.</div>'}</div>`;
         }
 
-        // ===== 타임라인 필터 (별표 / 사진만 / 감정 / 태그) =====
-        let timelineFilter = { mood: '', photoOnly: false, starredOnly: false, tag: '' };
-        function setTimelineMoodFilter(id) { timelineFilter.mood = timelineFilter.mood === id ? '' : id; renderTimeline(); }
+        // ===== 타임라인 필터 바텀시트 (Option B: 감정 / 태그 / 사진만 / 즐겨찾기) =====
+        let timelineFilter = { moods: [], photoOnly: false, starredOnly: false, tags: [] };
+        let filterDraft = { moods: [], photoOnly: false, starredOnly: false, tags: [] };
+        let filterShowAllTags = false;
+        let cachedFilterTags = null;
+
+        function getActiveTimelineFilterCount() {
+            return ((timelineFilter.moods && timelineFilter.moods.length) || 0)
+                + (timelineFilter.photoOnly ? 1 : 0)
+                + (timelineFilter.starredOnly ? 1 : 0)
+                + ((timelineFilter.tags && timelineFilter.tags.length) || 0);
+        }
+        function setTimelineMoodFilter(id) {
+            const cur = Array.isArray(timelineFilter.moods) ? timelineFilter.moods : [];
+            timelineFilter.moods = cur.includes(id) ? cur.filter(m => m !== id) : [...cur, id];
+            renderTimeline();
+        }
         function toggleTimelinePhotoFilter() { timelineFilter.photoOnly = !timelineFilter.photoOnly; renderTimeline(); }
         function toggleTimelineStarFilter() { timelineFilter.starredOnly = !timelineFilter.starredOnly; renderTimeline(); }
-        function setTimelineTagFilter(tag) { timelineFilter.tag = timelineFilter.tag.toLowerCase() === String(tag || '').toLowerCase() ? '' : tag; renderTimeline(); }
-        function resetTimelineFilter() { timelineFilter = { mood: '', photoOnly: false, starredOnly: false, tag: '' }; renderTimeline(); }
-        function getAllUsedTagsSorted() {
+        function setTimelineTagFilter(tag) {
+            const clean = String(tag || '').trim();
+            if (!clean) return;
+            const key = clean.toLowerCase();
+            const exists = timelineFilter.tags.some(t => t.toLowerCase() === key);
+            timelineFilter.tags = exists
+                ? timelineFilter.tags.filter(t => t.toLowerCase() !== key)
+                : [...timelineFilter.tags, clean];
+            renderTimeline();
+        }
+        function resetTimelineFilter() {
+            timelineFilter = { moods: [], photoOnly: false, starredOnly: false, tags: [] };
+            renderTimeline();
+        }
+        function getAllUsedTagsSorted(limit = 0) {
             const counts = new Map();
             const labels = new Map();
             for (const d of diaries) {
@@ -4392,23 +4500,211 @@
                     if (!labels.has(k)) labels.set(k, t);
                 }
             }
-            return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k]) => labels.get(k));
+            const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => labels.get(k));
+            return limit > 0 ? sorted.slice(0, limit) : sorted;
         }
+
         function renderTimelineFilterBar() {
             const bar = document.getElementById('timelineFilterBar');
+            const badge = document.getElementById('filterBadgeCount');
+            const openBtn = document.getElementById('openFilterSheetBtn');
+            const count = getActiveTimelineFilterCount();
+
+            if (badge) {
+                if (count > 0) {
+                    badge.textContent = String(count);
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            if (openBtn) {
+                openBtn.classList.toggle('border-[#E5A44C]', count > 0);
+                openBtn.classList.toggle('bg-amber-50/70', count > 0);
+                openBtn.classList.toggle('dark:bg-amber-900/20', count > 0);
+            }
             if (!bar) return;
-            const left = bar.scrollLeft;
-            const chip = on => 'shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-medium transition ' + (on
-                ? 'bg-stone-800 text-white border-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
-                : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300');
-            const usedTags = getAllUsedTagsSorted();
-            const active = !!timelineFilter.mood || timelineFilter.photoOnly || timelineFilter.starredOnly || !!timelineFilter.tag;
-            bar.innerHTML = `<button type="button" onclick="toggleTimelineStarFilter()" class="${chip(timelineFilter.starredOnly)}">${getStarSvg(timelineFilter.starredOnly, 12)}별표</button>`
-                + `<button type="button" onclick="toggleTimelinePhotoFilter()" class="${chip(timelineFilter.photoOnly)}">사진만</button>`
-                + usedTags.map(t => `<button type="button" onclick="setTimelineTagFilter('${escapeHtml(t).replace(/'/g, '&#39;')}')" class="${chip(timelineFilter.tag.toLowerCase() === t.toLowerCase())}">#${escapeHtml(t)}</button>`).join('')
-                + EMOTIONS.map(e => `<button type="button" onclick="setTimelineMoodFilter('${e.id}')" class="${chip(timelineFilter.mood === e.id)}">${getEmotionSvg(e.id, 16)}${e.label}</button>`).join('')
-                + (active ? '<button type="button" onclick="resetTimelineFilter()" class="shrink-0 px-2 py-1 text-[11px] font-semibold text-rose-500">초기화</button>' : '');
-            bar.scrollLeft = left;
+
+            const pills = [];
+            const activePill = (label, onclickJs) =>
+                `<button type="button" onclick="${onclickJs}" class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E5A44C] text-white text-[11px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-[#D9922B] transition">${label}<span class="opacity-85 ml-0.5 text-[12px] leading-none">×</span></button>`;
+
+            if (timelineFilter.starredOnly) {
+                pills.push(activePill(`${getStarSvg(true, 11)}별표`, 'toggleTimelineStarFilter()'));
+            }
+            if (timelineFilter.photoOnly) {
+                pills.push(activePill('사진만', 'toggleTimelinePhotoFilter()'));
+            }
+            for (const moodId of (timelineFilter.moods || [])) {
+                const em = EMOTIONS.find(e => e.id === moodId);
+                if (em) pills.push(activePill(`${getEmotionSvg(em.id, 14)}${em.label}`, `setTimelineMoodFilter('${em.id}')`));
+            }
+            for (const t of (timelineFilter.tags || [])) {
+                const esc = escapeHtml(t).replace(/'/g, '&#39;');
+                pills.push(activePill(`#${escapeHtml(t)}`, `setTimelineTagFilter('${esc}')`));
+            }
+            if (pills.length > 0) {
+                pills.push('<button type="button" onclick="resetTimelineFilter()" class="shrink-0 px-1.5 py-1 text-[11px] font-semibold text-stone-400 hover:text-rose-500 transition">모두 지우기</button>');
+            }
+            bar.innerHTML = pills.join('');
+        }
+
+        function openFilterSheet() {
+            filterDraft = {
+                moods: [...(timelineFilter.moods || [])],
+                photoOnly: Boolean(timelineFilter.photoOnly),
+                starredOnly: Boolean(timelineFilter.starredOnly),
+                tags: [...(timelineFilter.tags || [])]
+            };
+            filterShowAllTags = false;
+            cachedFilterTags = getAllUsedTagsSorted(0);
+            renderFilterSheet();
+            document.getElementById('filterSheetModal').classList.remove('hidden');
+            if (getTopNav().modal !== 'filterSheet') {
+                pushNavFrame({ view: getTopNav().view || 'timeline', diaryId: null, modal: 'filterSheet' });
+            }
+        }
+        function closeFilterSheet() {
+            if (getTopNav().modal === 'filterSheet') {
+                requestNavBack();
+                return;
+            }
+            document.getElementById('filterSheetModal').classList.add('hidden');
+            cachedFilterTags = null;
+        }
+        function toggleFilterDraftMood(id) {
+            const cur = Array.isArray(filterDraft.moods) ? filterDraft.moods : [];
+            filterDraft.moods = cur.includes(id) ? cur.filter(m => m !== id) : [...cur, id];
+            updateFilterMoodStates();
+        }
+        function toggleFilterDraftTag(tag) {
+            const clean = String(tag || '').trim();
+            if (!clean) return;
+            const key = clean.toLowerCase();
+            const exists = filterDraft.tags.some(t => t.toLowerCase() === key);
+            filterDraft.tags = exists
+                ? filterDraft.tags.filter(t => t.toLowerCase() !== key)
+                : [...filterDraft.tags, clean];
+            updateFilterTagStates();
+        }
+        function toggleFilterDraftBool(field) {
+            filterDraft[field] = !filterDraft[field];
+            renderFilterToggles();
+        }
+        function toggleFilterMoreTags() {
+            filterShowAllTags = !filterShowAllTags;
+            renderFilterTagGrid();
+        }
+        function resetFilterDraft() {
+            filterDraft = { moods: [], photoOnly: false, starredOnly: false, tags: [] };
+            updateFilterMoodStates();
+            updateFilterTagStates();
+            renderFilterToggles();
+        }
+        function filterSig(f) {
+            const moods = [...(f.moods || [])].sort().join(',');
+            const tags = [...(f.tags || [])].map(t => t.toLowerCase()).sort().join(',');
+            return `${moods}|${f.photoOnly ? 1 : 0}|${f.starredOnly ? 1 : 0}|${tags}`;
+        }
+        function applyFilterSheet() {
+            const next = {
+                moods: [...(filterDraft.moods || [])],
+                photoOnly: Boolean(filterDraft.photoOnly),
+                starredOnly: Boolean(filterDraft.starredOnly),
+                tags: [...(filterDraft.tags || [])]
+            };
+            const changed = filterSig(timelineFilter) !== filterSig(next);
+            timelineFilter = next;
+            closeFilterSheet();
+            if (changed) requestAnimationFrame(() => renderTimeline());
+        }
+        function renderFilterMoodGrid() {
+            const moodGrid = document.getElementById('filterSheetMoodGrid');
+            if (!moodGrid) return;
+            moodGrid.innerHTML = EMOTIONS.map(e =>
+                `<button type="button" data-mood-id="${e.id}" onclick="toggleFilterDraftMood('${e.id}')" class="flex flex-col items-center gap-1 py-2 px-1 rounded-2xl border transition">
+                    ${getEmotionSvg(e.id, 38)}
+                    <span class="text-[10px] font-medium">${e.label}</span>
+                </button>`
+            ).join('');
+            updateFilterMoodStates();
+        }
+        function updateFilterMoodStates() {
+            const moodGrid = document.getElementById('filterSheetMoodGrid');
+            if (!moodGrid) return;
+            const btns = moodGrid.querySelectorAll('button[data-mood-id]');
+            if (!btns.length) { renderFilterMoodGrid(); return; }
+            const selectedMoods = new Set(filterDraft.moods || []);
+            btns.forEach(btn => {
+                const on = selectedMoods.has(btn.getAttribute('data-mood-id'));
+                btn.className = 'flex flex-col items-center gap-1 py-2 px-1 rounded-2xl border transition ' + (on
+                    ? 'bg-amber-50 dark:bg-amber-900/30 border-[#E5A44C] shadow-sm scale-[1.03]'
+                    : 'bg-white dark:bg-stone-800/70 border-transparent hover:border-stone-200 dark:hover:border-stone-700');
+                const label = btn.querySelector('span');
+                if (label) {
+                    label.className = 'text-[10px] ' + (on
+                        ? 'text-amber-700 dark:text-amber-300 font-bold'
+                        : 'font-medium text-stone-500 dark:text-stone-400');
+                }
+            });
+        }
+        function renderFilterTagGrid() {
+            const tagGrid = document.getElementById('filterSheetTagGrid');
+            if (!tagGrid) return;
+            if (cachedFilterTags === null) cachedFilterTags = getAllUsedTagsSorted(0);
+            const allTags = cachedFilterTags;
+            if (allTags.length === 0) {
+                tagGrid.innerHTML = '<div class="text-[11px] text-stone-400 py-1">아직 사용한 태그가 없어요. 일기에 #태그를 적어보세요.</div>';
+                return;
+            }
+            const limit = 12;
+            const visible = filterShowAllTags ? allTags : allTags.slice(0, limit);
+            const chips = visible.map(t => {
+                const esc = escapeHtml(t).replace(/'/g, '&#39;');
+                const key = escapeHtml(t.toLowerCase());
+                return `<button type="button" data-tag-key="${key}" onclick="toggleFilterDraftTag('${esc}')" class="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium transition">#${escapeHtml(t)}<span data-tag-check class="hidden text-[11px] leading-none">✓</span></button>`;
+            });
+            if (allTags.length > limit) {
+                chips.push(`<button type="button" onclick="toggleFilterMoreTags()" class="px-3 py-1.5 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition">${filterShowAllTags ? '접기' : `+ 더보기 (${allTags.length - limit})`}</button>`);
+            }
+            tagGrid.innerHTML = chips.join('');
+            updateFilterTagStates();
+        }
+        function updateFilterTagStates() {
+            const tagGrid = document.getElementById('filterSheetTagGrid');
+            if (!tagGrid) return;
+            const btns = tagGrid.querySelectorAll('button[data-tag-key]');
+            if (!btns.length) return;
+            const selectedSet = new Set((filterDraft.tags || []).map(x => x.toLowerCase()));
+            btns.forEach(btn => {
+                const on = selectedSet.has(btn.getAttribute('data-tag-key'));
+                btn.className = 'flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs transition ' + (on
+                    ? 'bg-[#E5A44C] border-[#E5A44C] text-white font-semibold shadow-sm'
+                    : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 font-medium hover:border-amber-300');
+                const check = btn.querySelector('[data-tag-check]');
+                if (check) check.classList.toggle('hidden', !on);
+            });
+        }
+        function renderFilterToggles() {
+            const syncSwitch = (btnId, knobId, on) => {
+                const btn = document.getElementById(btnId);
+                const knob = document.getElementById(knobId);
+                if (!btn || !knob) return;
+                btn.setAttribute('aria-checked', on ? 'true' : 'false');
+                btn.classList.toggle('bg-[#E5A44C]', on);
+                btn.classList.toggle('bg-stone-200', !on);
+                btn.classList.toggle('dark:bg-stone-700', !on);
+                knob.classList.toggle('translate-x-5', on);
+            };
+            syncSwitch('filterPhotoToggle', 'filterPhotoKnob', Boolean(filterDraft.photoOnly));
+            syncSwitch('filterStarToggle', 'filterStarKnob', Boolean(filterDraft.starredOnly));
+        }
+        function renderFilterSheet() {
+            const moodGrid = document.getElementById('filterSheetMoodGrid');
+            if (moodGrid && !moodGrid.children.length) renderFilterMoodGrid();
+            else updateFilterMoodStates();
+            renderFilterTagGrid();
+            renderFilterToggles();
         }
 
         // ===== 오프라인 지원 (Service Worker) =====
