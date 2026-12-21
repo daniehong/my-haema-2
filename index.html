@@ -481,7 +481,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.9</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.10</button>
                 </div>
             </div>
 
@@ -795,8 +795,14 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.9';
+        const APP_VERSION = 'v1.0.10';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.0.10',
+                items: [
+                    '작성 중 사진 확대 닫을 때 사진 서랍·태그 서랍·작성 상태 그대로 유지되게 수정'
+                ]
+            },
             {
                 ver: 'v1.0.9',
                 items: [
@@ -829,15 +835,6 @@
                 ver: 'v1.0.6',
                 items: [
                     '작성 화면에서 사진 삭제·태그 삭제·시간 배지·즐겨찾기 버튼 눌러도 키보드 안 내려가게 개선'
-                ]
-            },
-            {
-                ver: 'v1.0.5',
-                items: [
-                    '검색 입력 디바운스 및 한글 조합 중 중복 렌더링 제거',
-                    '태그 입력 중 접기/나가기 시 글자 유실 방지',
-                    '해시태그 오인식(URL, C# 등) 완화',
-                    '태그로 이동 시 이전 검색어 초기화, escapeHtml 보강, 미사용 스크립트 제거'
                 ]
             }
         ];
@@ -1379,6 +1376,15 @@
                 document.getElementById('moodPickerView').classList.add('hidden');
                 document.getElementById('settingsView').classList.add('hidden');
                 document.getElementById('mainView').classList.add('hidden');
+                if (prevTop && prevTop.view === 'editor' && prevTop.modal && !nextTop.modal) {
+                    document.getElementById('editorView').classList.remove('hidden');
+                    if (prevTop.modal === 'lightbox' && restoreEditorFocusAfterLightbox) {
+                        restoreEditorFocusAfterLightbox = false;
+                        const c = document.getElementById('editorContentInput');
+                        if (c) requestAnimationFrame(() => c.focus({ preventScroll: true }));
+                    }
+                    return;
+                }
                 renderEditorView();
                 return;
             }
@@ -2799,8 +2805,11 @@
             if (!editorView || editorView.classList.contains('hidden') || !content) return;
             content.focus({ preventScroll: true });
         }
+        let restoreEditorFocusAfterLightbox = false;
         function openEditorImageLightbox(idx) {
             if (!editorState.images || !editorState.images.length) return;
+            const c = document.getElementById('editorContentInput');
+            restoreEditorFocusAfterLightbox = Boolean(c && document.activeElement === c);
             currentDetailImages = [...editorState.images];
             openLightbox(idx);
         }
@@ -5214,7 +5223,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.9</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.10</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
