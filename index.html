@@ -14,7 +14,6 @@
     <title>일기</title>
     <link rel="manifest" href="./manifest.json">
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@400;700&family=Gaegu:wght@400;700&family=Hi+Melody&family=Inter:wght@400;500;600;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -268,7 +267,7 @@
                     <button type="button" onclick="openMonthPickerModal()" class="text-lg font-bold text-stone-800 dark:text-stone-100 tracking-wider flex items-center gap-1" id="timelineYearLabel">
                         2026.12
                     </button>
-                    <input type="text" id="timelineSearchInput" oninput="renderTimeline()" placeholder="날짜, 내용 검색..."
+                    <input type="text" id="timelineSearchInput" oninput="onTimelineSearchInput(event)" oncompositionend="onTimelineSearchInput()" placeholder="날짜, 내용 검색..."
                         class="w-36 px-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs outline-none focus:border-stone-400 transition">
                 </div>
 
@@ -338,12 +337,12 @@
                         <input type="date" id="editorDateInput" onchange="onEditorDateChange()" class="sr-only">
                     </label>
                 </div>
-                <button type="button" onclick="toggleEditorStar()" id="editorStarBtn" class="p-2 -mr-1 rounded-xl text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition shrink-0" title="즐겨찾기"></button>
+                <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="toggleEditorStar()" id="editorStarBtn" class="p-2 -mr-1 rounded-xl text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition shrink-0" title="즐겨찾기"></button>
             </header>
 
             <div class="flex-1 flex flex-col px-5 pt-2 pb-2 overflow-y-auto min-h-0">
                 <div class="flex justify-center mb-1 empty:hidden">
-                    <button type="button" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden px-2.5 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
+                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden px-2.5 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
                         오전 12:00
                     </button>
                 </div>
@@ -485,7 +484,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.4</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.6</button>
                 </div>
             </div>
 
@@ -799,8 +798,23 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.4';
+        const APP_VERSION = 'v1.0.6';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.0.6',
+                items: [
+                    '작성 화면에서 사진 삭제·태그 삭제·시간 배지·즐겨찾기 버튼 눌러도 키보드 안 내려가게 개선'
+                ]
+            },
+            {
+                ver: 'v1.0.5',
+                items: [
+                    '검색 입력 디바운스 및 한글 조합 중 중복 렌더링 제거',
+                    '태그 입력 중 접기/나가기 시 글자 유실 방지',
+                    '해시태그 오인식(URL, C# 등) 완화',
+                    '태그로 이동 시 이전 검색어 초기화, escapeHtml 보강, 미사용 스크립트 제거'
+                ]
+            },
             {
                 ver: 'v1.0.4',
                 items: [
@@ -1286,6 +1300,7 @@
             if ((editorState.time || '') !== (editorInitialSnapshot.time || '')) return true;
             if ((editorState.photoRatio || '1:1') !== (editorInitialSnapshot.photoRatio || '1:1')) return true;
             if (Boolean(editorState.starred) !== Boolean(editorInitialSnapshot.starred)) return true;
+            if (((document.getElementById('editorTagInput') || {}).value || '').trim()) return true;
             if (normalizeTags(editorState.tags).join('\n') !== (editorInitialSnapshot.tagsSig || '')) return true;
             if (curImgs.length !== editorInitialSnapshot.imagesLen) return true;
             return curImgs.some((s, i) => s !== editorInitialSnapshot.images[i]);
@@ -1582,7 +1597,7 @@
 
         function extractHashtags(text) {
             if (typeof text !== 'string' || !text.includes('#')) return [];
-            const rx = /#([가-힣a-zA-Z0-9_]{1,20})/g;
+            const rx = /(?<![A-Za-z0-9_가-힣\/.&])#([가-힣a-zA-Z0-9_]{1,20})/g;
             const seen = new Set();
             const out = [];
             let m;
@@ -2586,11 +2601,7 @@
             if (kw) {
                 const tokens = kw.split(/\s+/).filter(Boolean);
                 filtered = filtered.filter(d => {
-                    const info = formatDateKorean(d.date);
-                    const [yy, mm, dd] = d.date.slice(2).split('-');
-                    const tagText = getDiaryAllTags(d).map(t => '#' + t).join(' ');
-                    const searchable = `${d.date} ${yy}.${mm}.${dd} ${info.full} ${info.dayName} ${d.content} ${tagText}`.toLowerCase();
-                    return tokens.every(t => searchable.includes(t));
+                    return tokens.every(t => getSearchText(d).includes(t));
                 });
             }
 
@@ -2751,6 +2762,7 @@
 
         function toggleEditorTagBar() {
             editorTagsExpanded = !editorTagsExpanded;
+            if (!editorTagsExpanded) commitEditorTagInput();
             const sec = document.getElementById('editorTagsSection');
             const btn = document.getElementById('editorTagToggleBtn');
             const tagInput = document.getElementById('editorTagInput');
@@ -2854,7 +2866,7 @@
             list.innerHTML = tags.map((t, i) => `
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[11px] font-medium">
                     #${escapeHtml(t)}
-                    <button type="button" onclick="removeEditorTag(${i})" class="text-amber-600/80 dark:text-amber-300/80 hover:text-amber-900 leading-none">✕</button>
+                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="removeEditorTag(${i})" class="text-amber-600/80 dark:text-amber-300/80 hover:text-amber-900 leading-none">✕</button>
                 </span>
             `).join('');
         }
@@ -2966,7 +2978,7 @@
             grid.innerHTML = editorState.images.map((src, i) => `
                 <div class="relative shrink-0 w-28 snap-start">
                     <img src="${src}" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700">
-                    <button type="button" onclick="removeEditorImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center">✕</button>
+                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="removeEditorImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center">✕</button>
                 </div>
             `).join('');
         }
@@ -3138,6 +3150,8 @@
 
         function jumpToTagFromDetail(tag) {
             timelineFilter = { moods: [], photoOnly: false, starredOnly: false, tags: tag ? [tag] : [] };
+            const tlInput = document.getElementById('timelineSearchInput');
+            if (tlInput) tlInput.value = '';
             if (getTopNav().modal === 'detail') navStack.pop();
             document.getElementById('detailModal').classList.add('hidden');
             if (getTopNav().view !== 'timeline') {
@@ -4647,10 +4661,9 @@
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => t.classList.add('opacity-0'), 2400);
         }
+        const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
         function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
+            return String(str ?? '').replace(/[&<>"']/g, c => ESC_MAP[c]);
         }
 
         // ===== 과거의 오늘 =====
@@ -5087,6 +5100,26 @@
             renderFilterToggles();
         }
 
+        // ===== 타임라인 검색 (디바운스 + 검색 문자열 캐시) =====
+        let tlSearchTimer = null;
+        function onTimelineSearchInput(e) {
+            if (e && e.isComposing) return; // 한글 조합 중에는 건너뜀 (compositionend에서 처리)
+            clearTimeout(tlSearchTimer);
+            tlSearchTimer = setTimeout(renderTimeline, 180);
+        }
+        const searchTextCache = new Map();
+        function getSearchText(d) {
+            const key = `${d.updatedAt}|${d.date}|${(d.content || '').length}`;
+            const hit = searchTextCache.get(d.id);
+            if (hit && hit.key === key) return hit.text;
+            const info = formatDateKorean(d.date);
+            const [yy, mm, dd] = d.date.slice(2).split('-');
+            const tagText = getDiaryAllTags(d).map(t => '#' + t).join(' ');
+            const text = `${d.date} ${yy}.${mm}.${dd} ${info.full} ${info.dayName} ${d.content} ${tagText}`.toLowerCase();
+            searchTextCache.set(d.id, { key, text });
+            return text;
+        }
+
         // ===== 오프라인 지원 (Service Worker) =====
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
             window.addEventListener('load', () => {
@@ -5100,7 +5133,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.4</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.6</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
