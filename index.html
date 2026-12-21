@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="robots" content="noindex, nofollow, noarchive">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="일기">
@@ -196,7 +196,7 @@
         }
     </style>
 </head>
-<body class="bg-stone-200/70 dark:bg-stone-950 text-stone-800 dark:text-stone-200 min-h-[100dvh] flex items-center justify-center sm:p-4 antialiased selection:bg-amber-200 dark:selection:bg-amber-900">
+<body class="bg-stone-200/70 dark:bg-stone-950 text-stone-800 dark:text-stone-200 min-h-[100dvh] flex items-start sm:items-center justify-center sm:p-4 antialiased selection:bg-amber-200 dark:selection:bg-amber-900">
 
     <!-- 모바일 폰 프레임 컨테이너 -->
     <div id="phoneFrame" class="no-print w-full sm:max-w-[390px] h-[100dvh] sm:min-h-[780px] sm:h-[844px] sm:max-h-[92dvh] bg-[#FAF8F5] dark:bg-[#171614] sm:rounded-[36px] sm:shadow-[0_20px_60px_rgba(0,0,0,0.18)] sm:border sm:border-stone-300/70 dark:sm:border-stone-800 flex flex-col relative overflow-hidden">
@@ -347,14 +347,7 @@
                 </div>
 
                 <textarea id="editorContentInput" placeholder="오늘 하루를 기록해요 (본문에 #여행 처럼 태그를 써도 자동 인식돼요)"
-                    class="diary-font-apply flex-1 w-full min-h-[200px] bg-transparent border-none outline-none resize-none text-stone-800 dark:text-stone-200 placeholder:text-stone-400/80 leading-relaxed"></textarea>
-
-                <div id="editorTagsSection" class="mt-3 pt-2.5 border-t border-stone-200/60 dark:border-stone-800/80 flex flex-wrap items-center gap-1.5">
-                    <div id="editorTagsList" class="flex flex-wrap items-center gap-1.5"></div>
-                    <input type="text" id="editorTagInput" placeholder="#태그 추가" maxlength="21"
-                        onkeydown="handleEditorTagKeydown(event)" onblur="commitEditorTagInput()"
-                        class="min-w-[78px] max-w-[140px] flex-1 px-2.5 py-1 rounded-full bg-stone-200/50 dark:bg-stone-800/70 text-[11px] text-stone-700 dark:text-stone-200 placeholder:text-stone-400 outline-none focus:ring-1 focus:ring-amber-400/60">
-                </div>
+                    class="diary-font-apply flex-1 w-full min-h-[96px] bg-transparent border-none outline-none resize-none text-stone-800 dark:text-stone-200 placeholder:text-stone-400/80 leading-relaxed"></textarea>
 
                 <div id="editorImagesWrapper" class="hidden mt-3 space-y-2">
                     <div class="flex items-center justify-between">
@@ -368,7 +361,14 @@
                 </div>
             </div>
 
-            <footer class="px-5 py-3 safe-bottom border-t border-stone-200/80 dark:border-stone-800 bg-[#FAF8F5] dark:bg-[#171614] flex items-center justify-between shrink-0">
+            <div class="shrink-0 bg-[#FAF8F5] dark:bg-[#171614] border-t border-stone-200/80 dark:border-stone-800">
+                <div id="editorTagsSection" class="px-5 pt-2.5 pb-1.5 flex flex-wrap items-center gap-1.5">
+                    <div id="editorTagsList" class="flex flex-wrap items-center gap-1.5"></div>
+                    <input type="text" id="editorTagInput" placeholder="#태그 추가" maxlength="21"
+                        onkeydown="handleEditorTagKeydown(event)" onblur="commitEditorTagInput()"
+                        class="min-w-[78px] max-w-[140px] flex-1 px-2.5 py-1 rounded-full bg-stone-200/50 dark:bg-stone-800/70 text-[11px] text-stone-700 dark:text-stone-200 placeholder:text-stone-400 outline-none focus:ring-1 focus:ring-amber-400/60">
+                </div>
+            <footer class="px-5 py-2.5 safe-bottom flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-3">
                     <label class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer transition" title="사진 첨부 (최대 10장)">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -388,6 +388,7 @@
                     </svg>
                 </button>
             </footer>
+            </div>
         </div>
 
         <!-- ===================================================================
@@ -472,7 +473,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <span id="appVersionBadge" class="text-[11px] font-medium text-stone-400 dark:text-stone-500 select-none">v1.0.0</span>
+                    <span id="appVersionBadge" class="text-[11px] font-medium text-stone-400 dark:text-stone-500 select-none">v1.0.2</span>
                 </div>
             </div>
 
@@ -786,7 +787,7 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.0';
+        const APP_VERSION = 'v1.0.2';
         const DIARY_IMAGE_MAX_SIZE = 1600;
         const DIARY_IMAGE_QUALITY = 0.85;
         const THEME_KEY = 'haema_diary_theme_v1';
