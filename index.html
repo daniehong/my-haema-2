@@ -149,7 +149,9 @@
         #mainView .absolute.bottom-6 button:hover { box-shadow: 0 12px 28px -6px rgba(60,40,10,.34); }
 
         #editorTagInput::-webkit-search-cancel-button,
-        #editorTagInput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+        #editorTagInput::-webkit-search-decoration,
+        #timelineSearchInput::-webkit-search-cancel-button,
+        #timelineSearchInput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 
         /* 화면 전환 */
         #mainView:not(.hidden) { animation: viewFade .35s var(--ease-out) both; }
@@ -267,7 +269,8 @@
                     <button type="button" onclick="openMonthPickerModal()" class="text-lg font-bold text-stone-800 dark:text-stone-100 tracking-wider flex items-center gap-1" id="timelineYearLabel">
                         2026.12
                     </button>
-                    <input type="text" id="timelineSearchInput" oninput="onTimelineSearchInput(event)" oncompositionend="onTimelineSearchInput()" placeholder="날짜, 내용 검색..."
+                    <input type="search" id="timelineSearchInput" name="diary-timeline-search" oninput="onTimelineSearchInput(event)" oncompositionend="onTimelineSearchInput()" placeholder="날짜, 내용 검색..."
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true"
                         class="w-36 px-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs outline-none focus:border-stone-400 transition">
                 </div>
 
@@ -484,7 +487,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.6</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.7</button>
                 </div>
             </div>
 
@@ -798,8 +801,18 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.6';
+        const APP_VERSION = 'v1.0.7';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.0.7',
+                items: [
+                    'Drive 백업 상태창 색상/진행 바 표시 (업로드 중 노랑 · 완료 파랑 · 실패 빨강)',
+                    '필터 적용·닫기 시 부드러운 슬라이드 닫힘 모션 추가',
+                    '타임라인 검색창 키보드 위 자동완성/결제 바 숨김',
+                    '날짜 검색 시 20220202처럼 붙여쓴 숫자 입력 지원',
+                    '업데이트 내역 팝업에 최근 5개 버전만 표시'
+                ]
+            },
             {
                 ver: 'v1.0.6',
                 items: [
@@ -858,7 +871,7 @@
             const cur = document.getElementById('changelogCurrentVersion');
             if (cur) cur.textContent = APP_VERSION;
             if (list) {
-                list.innerHTML = APP_CHANGELOG.map((entry, idx) => `
+                list.innerHTML = APP_CHANGELOG.slice(0, 5).map((entry, idx) => `
                     <div>
                         <div class="flex items-center gap-2 mb-1.5">
                             <span class="text-xs font-bold ${idx === 0 ? 'text-amber-600 dark:text-amber-400' : 'text-stone-700 dark:text-stone-200'}">${escapeHtml(entry.ver)}</span>
@@ -3872,7 +3885,7 @@
                 }
 
                 if (canDelta) {
-                    if (!isAuto) showDiagnostic(`추가·수정된 일기만 "${deltaFileName}"에 저장 중입니다...`, 'info');
+                    if (!isAuto) showDiagnostic(`추가·수정된 일기만 "${deltaFileName}"에 저장 중입니다...`, 'progress', 0);
                     const baseMap = lastBase.entryUpdatedMap;
                     const currentIdSet = new Set(diaries.map(d => d.id));
                     const dirtyDiaries = diaries.filter(d => (d.updatedAt || 0) > (baseMap[d.id] || 0));
@@ -3898,7 +3911,7 @@
                     deltaParts.push(']}');
                     const deltaBlob = new Blob(deltaParts, { type: 'application/json' });
                     const res = await uploadBlobToGDrive(deltaFileName, deltaBlob, (pct) => {
-                        if (!isAuto) showDiagnostic(`추가분 업로드 중... (${pct}%)`, 'info');
+                        if (!isAuto) showDiagnostic(`추가분 업로드 중... (${pct}%)`, 'progress', pct);
                     }, existingMap);
 
                     gdriveConfig.lastSyncedAt = Date.now();
@@ -3960,11 +3973,11 @@
                         const [year, yearList] = targetGroups[idx];
                         const yearFileName = getYearBackupFilename(baseFileName, year);
                         if (!isAuto) {
-                            showDiagnostic(`${year}년 기준 백업 업로드 중... (${idx + 1}/${targetGroups.length})`, 'info');
+                            showDiagnostic(`${year}년 기준 백업 업로드 중... (${idx + 1}/${targetGroups.length})`, 'progress', 0);
                         }
                         const yearBlob = await buildStreamingDiariesBlob(yearList);
                         const res = await uploadBlobToGDrive(yearFileName, yearBlob, (pct) => {
-                            if (!isAuto) showDiagnostic(`${year}년 기준 백업 업로드 중... (${idx + 1}/${targetGroups.length} · ${pct}%)`, 'info');
+                            if (!isAuto) showDiagnostic(`${year}년 기준 백업 업로드 중... (${idx + 1}/${targetGroups.length} · ${pct}%)`, 'progress', pct);
                         }, existingMap);
                         totalBytes += res.bytes;
                     }
@@ -4305,13 +4318,31 @@
             }
         }
 
-        function showDiagnostic(msg, type = 'info') {
+        function showDiagnostic(msg, type = 'info', progress = null) {
             const box = document.getElementById('cloudDiagnosticBox');
-            box.textContent = msg;
-            box.className = 'p-3 rounded-xl text-xs leading-relaxed border';
-            if (type === 'success') box.classList.add('bg-blue-50', 'dark:bg-blue-950/40', 'border-blue-200', 'dark:border-blue-800', 'text-blue-800', 'dark:text-blue-200');
-            else if (type === 'error') box.classList.add('bg-rose-50', 'dark:bg-rose-950/40', 'border-rose-200', 'dark:border-rose-800', 'text-rose-800', 'dark:text-rose-200');
-            else box.classList.add('bg-stone-100', 'dark:bg-stone-800', 'border-stone-200', 'dark:border-stone-700', 'text-stone-700', 'dark:text-stone-300');
+            if (!box) return;
+            box.className = 'relative overflow-hidden p-3 rounded-xl text-xs leading-relaxed border transition-colors duration-200';
+            if (type === 'progress') {
+                const pct = (typeof progress === 'number' && !Number.isNaN(progress))
+                    ? Math.max(0, Math.min(100, Math.round(progress)))
+                    : null;
+                box.classList.add('bg-amber-50/90', 'dark:bg-[#2a2010]', 'border-amber-500', 'text-amber-900', 'dark:text-amber-100');
+                const barHtml = pct !== null
+                    ? `<div class="absolute left-0 right-0 bottom-0 h-[3px] bg-amber-500/20"><div class="h-full bg-amber-500 transition-[width] duration-150" style="width:${pct}%"></div></div>`
+                    : '';
+                box.innerHTML = `<div class="flex items-center gap-2">${escapeHtml(msg)}</div>${barHtml}`;
+            } else if (type === 'success') {
+                box.classList.add('bg-blue-50', 'dark:bg-[#101c2d]', 'border-blue-500', 'text-blue-900', 'dark:text-blue-100');
+                const icon = `<span class="shrink-0 w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center"><svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg></span>`;
+                box.innerHTML = `<div class="flex items-center gap-2">${icon}<span>${escapeHtml(msg)}</span></div>`;
+            } else if (type === 'error') {
+                box.classList.add('bg-rose-50', 'dark:bg-[#2b1416]', 'border-red-500', 'text-red-900', 'dark:text-red-100');
+                const icon = `<span class="shrink-0 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center"><svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v5m0 3.5h.01"></path></svg></span>`;
+                box.innerHTML = `<div class="flex items-center gap-2">${icon}<span>${escapeHtml(msg)}</span></div>`;
+            } else {
+                box.classList.add('bg-stone-100', 'dark:bg-stone-800', 'border-stone-200', 'dark:border-stone-700', 'text-stone-700', 'dark:text-stone-300');
+                box.textContent = msg;
+            }
             box.classList.remove('hidden');
         }
 
@@ -4892,7 +4923,7 @@
                     modal.style.backgroundColor = 'rgba(0,0,0,0)';
                     filterSheetDismissTimer = setTimeout(() => {
                         filterSheetDismissTimer = null;
-                        closeFilterSheet();
+                        closeFilterSheet(true);
                         resetFilterSheetTransform();
                     }, 190);
                 } else {
@@ -4956,14 +4987,33 @@
                 pushNavFrame({ view: getTopNav().view || 'timeline', diaryId: null, modal: 'filterSheet' });
             }
         }
-        function closeFilterSheet() {
-            if (getTopNav().modal === 'filterSheet') {
-                requestNavBack();
+        function closeFilterSheet(instant = false) {
+            const modal = document.getElementById('filterSheetModal');
+            const panel = document.getElementById('filterSheetPanel');
+            const finishClose = () => {
+                if (getTopNav().modal === 'filterSheet') {
+                    requestNavBack();
+                    return;
+                }
+                if (modal) modal.classList.add('hidden');
+                resetFilterSheetTransform();
+                cachedFilterTags = null;
+            };
+            if (instant || !modal || !panel || modal.classList.contains('hidden')) {
+                finishClose();
                 return;
             }
-            document.getElementById('filterSheetModal').classList.add('hidden');
-            resetFilterSheetTransform();
-            cachedFilterTags = null;
+            if (filterSheetDismissTimer) return;
+            clearTimeout(filterSheetOpenTimer);
+            filterSheetOpenTimer = null;
+            modal.style.transition = 'background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+            modal.style.backgroundColor = 'rgba(0,0,0,0)';
+            panel.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+            panel.style.transform = 'translate3d(0, 100%, 0)';
+            filterSheetDismissTimer = setTimeout(() => {
+                filterSheetDismissTimer = null;
+                finishClose();
+            }, 220);
         }
         function toggleFilterDraftMood(id) {
             const cur = Array.isArray(filterDraft.moods) ? filterDraft.moods : [];
@@ -5115,7 +5165,12 @@
             const info = formatDateKorean(d.date);
             const [yy, mm, dd] = d.date.slice(2).split('-');
             const tagText = getDiaryAllTags(d).map(t => '#' + t).join(' ');
-            const text = `${d.date} ${yy}.${mm}.${dd} ${info.full} ${info.dayName} ${d.content} ${tagText}`.toLowerCase();
+            const compact8 = d.date.replace(/-/g, '');
+            const compact6 = compact8.slice(2);
+            const spaced = d.date.replace(/-/g, ' ');
+            const dotted = d.date.replace(/-/g, '.');
+            const slashed = d.date.replace(/-/g, '/');
+            const text = `${d.date} ${compact8} ${compact6} ${spaced} ${dotted} ${slashed} ${yy}.${mm}.${dd} ${info.full} ${info.dayName} ${d.content} ${tagText}`.toLowerCase();
             searchTextCache.set(d.id, { key, text });
             return text;
         }
@@ -5133,7 +5188,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.6</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.7</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
