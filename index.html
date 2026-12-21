@@ -149,6 +149,9 @@
         #mainView .absolute.bottom-6 button { box-shadow: 0 8px 24px -6px rgba(60,40,10,.28); transition: transform .3s var(--ease-spring), box-shadow .3s ease; }
         #mainView .absolute.bottom-6 button:hover { box-shadow: 0 12px 28px -6px rgba(60,40,10,.34); }
 
+        #editorTagInput::-webkit-search-cancel-button,
+        #editorTagInput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+
         /* 화면 전환 */
         #mainView:not(.hidden) { animation: viewFade .35s var(--ease-out) both; }
         #moodPickerView:not(.hidden), #editorView:not(.hidden), #settingsView:not(.hidden) { animation: viewSlide .42s var(--ease-out) both; }
@@ -356,8 +359,8 @@
                             <label for="editorImageInput" class="px-2 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-300/70 dark:hover:bg-stone-700 cursor-pointer transition">+ 추가</label>
                         </div>
                         <div class="flex items-center gap-1 bg-stone-200/70 dark:bg-stone-800 p-0.5 rounded-lg">
-                            <button type="button" onclick="setPhotoRatio('1:1')" id="ratioBtn11" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">1:1</button>
-                            <button type="button" onclick="setPhotoRatio('4:3')" id="ratioBtn43" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">4:3</button>
+                            <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="setPhotoRatio('1:1')" id="ratioBtn11" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">1:1</button>
+                            <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="setPhotoRatio('4:3')" id="ratioBtn43" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">4:3</button>
                         </div>
                     </div>
                     <div id="editorImageGrid" class="flex gap-2 overflow-x-auto snap-x no-sb pb-0.5"></div>
@@ -365,7 +368,9 @@
 
                 <div id="editorTagsSection" class="hidden px-4 pt-2.5 pb-2 border-b border-stone-200/60 dark:border-stone-800/80 flex flex-wrap items-center gap-1.5">
                     <div id="editorTagsList" class="flex flex-wrap items-center gap-1.5"></div>
-                    <input type="text" id="editorTagInput" placeholder="#태그 추가" maxlength="21"
+                    <input type="search" id="editorTagInput" name="diary-tag-entry" placeholder="#태그 추가" maxlength="21"
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
+                        data-lpignore="true" data-1p-ignore="true"
                         onkeydown="handleEditorTagKeydown(event)" onblur="commitEditorTagInput()"
                         class="min-w-[84px] max-w-[160px] flex-1 px-2.5 py-1 rounded-full bg-stone-200/50 dark:bg-stone-800/70 text-[11px] text-stone-700 dark:text-stone-200 placeholder:text-stone-400 outline-none focus:ring-1 focus:ring-amber-400/60">
                 </div>
@@ -373,18 +378,18 @@
                 <footer class="px-4 py-2 safe-bottom flex items-center justify-between shrink-0">
                     <div class="flex items-center gap-2">
                         <input type="file" id="editorImageInput" accept="image/*" multiple onchange="handleEditorImages(event)" class="hidden">
-                        <button type="button" onclick="onEditorPhotoBtnClick()" id="editorPhotoBtn" class="relative p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="사진 첨부 (최대 10장)">
+                        <button type="button" onpointerdown="if(editorState.images.length>0)event.preventDefault()" onmousedown="if(editorState.images.length>0)event.preventDefault()" onclick="onEditorPhotoBtnClick()" id="editorPhotoBtn" class="relative p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="사진 첨부 (최대 10장)">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                             </svg>
                             <span id="editorPhotoBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#E5A44C] text-stone-950 text-[10px] font-bold leading-[16px] text-center shadow-sm">0</span>
                         </button>
-                        <button type="button" onclick="toggleTimeInput()" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="작성 시간 추가/제거">
+                        <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="toggleTimeInput()" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="작성 시간 추가/제거">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
                         </button>
-                        <button type="button" onclick="toggleEditorTagBar()" id="editorTagToggleBtn" class="px-3 py-1 rounded-full bg-stone-200/60 dark:bg-stone-800/90 text-[11px] font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-300/60 dark:hover:bg-stone-700 transition inline-flex items-center gap-1" title="태그 열기/닫기">
+                        <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="toggleEditorTagBar()" id="editorTagToggleBtn" class="px-3 py-1 rounded-full bg-stone-200/60 dark:bg-stone-800/90 text-[11px] font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-300/60 dark:hover:bg-stone-700 transition inline-flex items-center gap-1" title="태그 열기/닫기">
                             <span># 태그</span>
                             <span id="editorTagCountBadge" class="hidden text-[#E5A44C] font-bold">0</span>
                         </button>
@@ -480,7 +485,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <span id="appVersionBadge" class="text-[11px] font-medium text-stone-400 dark:text-stone-500 select-none">v1.0.3</span>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.4</button>
                 </div>
             </div>
 
@@ -794,7 +799,70 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.3';
+        const APP_VERSION = 'v1.0.4';
+        const APP_CHANGELOG = [
+            {
+                ver: 'v1.0.4',
+                items: [
+                    '태그 입력 시 키보드 위 자동완성(열쇠/카드/위치) 바 숨김',
+                    '사진·시간·태그·비율 버튼 눌러도 키보드 안 내려가게 개선',
+                    '설정 버전 버튼 누르면 업데이트 내역 팝업 표시'
+                ]
+            },
+            {
+                ver: 'v1.0.3',
+                items: [
+                    '일기 작성 화면 상단(감정·날짜) 1줄 압축으로 본문 공간 확대',
+                    '하단 툴바 1줄 통합 (# 태그 버튼 + 사진 개수 배지 접이식 서랍)'
+                ]
+            },
+            {
+                ver: 'v1.0.2',
+                items: [
+                    '태그 입력 영역을 하단 툴바와 한 몸으로 고정',
+                    '키보드 올라올 때 화면 중앙 튕김·깜빡임 수정'
+                ]
+            },
+            {
+                ver: 'v1.0.1',
+                items: [
+                    '모바일 키보드 열릴 때 하단 툴바가 키보드 바로 위로 따라오게 개선'
+                ]
+            },
+            {
+                ver: 'v1.0.0',
+                items: [
+                    '설정 화면 오른쪽 아래 현재 버전 표시 및 오류 로그 버전 포함',
+                    '화면 전환 중 Drive 자동 백업 Failed to fetch 오류 개선 및 자동 재시도'
+                ]
+            }
+        ];
+
+        function openChangelogModal() {
+            const modal = document.getElementById('changelogModal');
+            const list = document.getElementById('changelogList');
+            const cur = document.getElementById('changelogCurrentVersion');
+            if (cur) cur.textContent = APP_VERSION;
+            if (list) {
+                list.innerHTML = APP_CHANGELOG.map((entry, idx) => `
+                    <div>
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <span class="text-xs font-bold ${idx === 0 ? 'text-amber-600 dark:text-amber-400' : 'text-stone-700 dark:text-stone-200'}">${escapeHtml(entry.ver)}</span>
+                            ${idx === 0 ? '<span class="text-[10px] font-medium text-stone-400">현재</span>' : ''}
+                        </div>
+                        <ul class="space-y-1 pl-3.5 list-disc text-[12px] text-stone-600 dark:text-stone-300 leading-relaxed">
+                            ${entry.items.map(it => `<li>${escapeHtml(it)}</li>`).join('')}
+                        </ul>
+                    </div>
+                `).join('');
+            }
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeChangelogModal() {
+            const modal = document.getElementById('changelogModal');
+            if (modal) modal.classList.add('hidden');
+        }
         const DIARY_IMAGE_MAX_SIZE = 1600;
         const DIARY_IMAGE_QUALITY = 0.85;
         const THEME_KEY = 'haema_diary_theme_v1';
@@ -2685,14 +2753,17 @@
             editorTagsExpanded = !editorTagsExpanded;
             const sec = document.getElementById('editorTagsSection');
             const btn = document.getElementById('editorTagToggleBtn');
+            const tagInput = document.getElementById('editorTagInput');
+            const contentInput = document.getElementById('editorContentInput');
             if (sec) sec.classList.toggle('hidden', !editorTagsExpanded);
-            if (btn) btn.classList.toggle('ring-1', editorTagsExpanded);
-            if (btn) btn.classList.toggle('ring-amber-400/60', editorTagsExpanded);
+            if (btn) {
+                btn.classList.toggle('ring-1', editorTagsExpanded);
+                btn.classList.toggle('ring-amber-400/60', editorTagsExpanded);
+            }
             if (editorTagsExpanded) {
-                setTimeout(() => {
-                    const input = document.getElementById('editorTagInput');
-                    if (input) input.focus();
-                }, 40);
+                if (tagInput) tagInput.focus({ preventScroll: true });
+            } else if (document.activeElement === tagInput && contentInput) {
+                contentInput.focus({ preventScroll: true });
             }
         }
 
@@ -5023,5 +5094,21 @@
             });
         }
     </script>
+    <!-- 버전 업데이트 내역 모달 -->
+    <div id="changelogModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-5" onclick="if(event.target===this)closeChangelogModal()">
+        <div class="w-full max-w-[340px] max-h-[75dvh] rounded-3xl bg-[#FAF8F5] dark:bg-[#1E1C1A] border border-stone-200/80 dark:border-stone-800 shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.4</span>
+                </div>
+                <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="changelogList" class="p-5 overflow-y-auto space-y-4"></div>
+        </div>
+    </div>
+
 </body>
 </html>
