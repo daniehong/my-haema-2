@@ -323,71 +323,78 @@
              화면 3: 일기 작성 / 수정 화면
              =================================================================== -->
         <div id="editorView" class="hidden flex-1 flex flex-col h-full overflow-hidden">
-            <header class="px-5 safe-top pb-2 flex items-center justify-between shrink-0">
-                <button onclick="closeEditorView()" class="p-2 -ml-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition">
+            <header class="px-4 safe-top pb-2 flex items-center justify-between gap-2 shrink-0">
+                <button onclick="closeEditorView()" class="p-2 -ml-1 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
                 </button>
-                <button type="button" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden px-2.5 py-1 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-                    오전 12:00
-                </button>
-                <button type="button" onclick="toggleEditorStar()" id="editorStarBtn" class="p-2 -mr-2 rounded-xl text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="즐겨찾기"></button>
-            </header>
-
-            <div class="flex-1 flex flex-col px-6 pt-1 pb-4 overflow-y-auto">
-                <div class="flex justify-center mb-2.5">
-                    <button type="button" onclick="reopenMoodPickerFromEditor()" id="editorMoodStickerBtn" class="p-1 rounded-full hover:scale-105 transition" title="감정 변경하기"></button>
-                </div>
-
-                <div class="text-center mb-5">
-                    <label class="inline-block cursor-pointer group">
-                        <div id="editorDateDisplay" class="text-base font-bold text-stone-800 dark:text-stone-100 group-hover:text-amber-600 transition">2026년 12월 16일</div>
-                        <div id="editorDayDisplay" class="text-xs text-stone-400 mt-0.5">수요일</div>
+                <div class="flex items-center justify-center gap-1.5 min-w-0">
+                    <button type="button" onclick="reopenMoodPickerFromEditor()" id="editorMoodStickerBtn" class="p-0.5 rounded-full hover:scale-105 transition shrink-0 flex items-center justify-center" title="감정 변경하기"></button>
+                    <label class="inline-flex items-center gap-1 cursor-pointer group min-w-0">
+                        <span id="editorDateDisplay" class="text-[15px] font-bold text-stone-800 dark:text-stone-100 group-hover:text-amber-600 transition truncate">2026.12.16 (수)</span>
+                        <span id="editorDayDisplay" class="sr-only">수요일</span>
                         <input type="date" id="editorDateInput" onchange="onEditorDateChange()" class="sr-only">
                     </label>
                 </div>
+                <button type="button" onclick="toggleEditorStar()" id="editorStarBtn" class="p-2 -mr-1 rounded-xl text-stone-400 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition shrink-0" title="즐겨찾기"></button>
+            </header>
 
+            <div class="flex-1 flex flex-col px-5 pt-2 pb-2 overflow-y-auto min-h-0">
+                <div class="flex justify-center mb-1 empty:hidden">
+                    <button type="button" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden px-2.5 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
+                        오전 12:00
+                    </button>
+                </div>
                 <textarea id="editorContentInput" placeholder="오늘 하루를 기록해요 (본문에 #여행 처럼 태그를 써도 자동 인식돼요)"
-                    class="diary-font-apply flex-1 w-full min-h-[96px] bg-transparent border-none outline-none resize-none text-stone-800 dark:text-stone-200 placeholder:text-stone-400/80 leading-relaxed"></textarea>
+                    class="diary-font-apply flex-1 w-full min-h-[120px] bg-transparent border-none outline-none resize-none text-stone-800 dark:text-stone-200 placeholder:text-stone-400/80 leading-relaxed"></textarea>
+            </div>
 
-                <div id="editorImagesWrapper" class="hidden mt-3 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] text-stone-400 font-medium">첨부 사진 (<span id="editorImageCount">0</span>/10)</span>
+            <div class="shrink-0 bg-[#FAF8F5] dark:bg-[#171614] border-t border-stone-200/80 dark:border-stone-800">
+                <div id="editorImagesWrapper" class="hidden px-4 pt-2.5 pb-2 border-b border-stone-200/60 dark:border-stone-800/80 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] text-stone-500 dark:text-stone-400 font-medium">첨부 사진 (<span id="editorImageCount">0</span>/10)</span>
+                            <label for="editorImageInput" class="px-2 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-300/70 dark:hover:bg-stone-700 cursor-pointer transition">+ 추가</label>
+                        </div>
                         <div class="flex items-center gap-1 bg-stone-200/70 dark:bg-stone-800 p-0.5 rounded-lg">
                             <button type="button" onclick="setPhotoRatio('1:1')" id="ratioBtn11" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">1:1</button>
                             <button type="button" onclick="setPhotoRatio('4:3')" id="ratioBtn43" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">4:3</button>
                         </div>
                     </div>
-                    <div id="editorImageGrid" class="flex gap-2 overflow-x-auto snap-x no-sb pb-1"></div>
+                    <div id="editorImageGrid" class="flex gap-2 overflow-x-auto snap-x no-sb pb-0.5"></div>
                 </div>
-            </div>
 
-            <div class="shrink-0 bg-[#FAF8F5] dark:bg-[#171614] border-t border-stone-200/80 dark:border-stone-800">
-                <div id="editorTagsSection" class="px-5 pt-2.5 pb-1.5 flex flex-wrap items-center gap-1.5">
+                <div id="editorTagsSection" class="hidden px-4 pt-2.5 pb-2 border-b border-stone-200/60 dark:border-stone-800/80 flex flex-wrap items-center gap-1.5">
                     <div id="editorTagsList" class="flex flex-wrap items-center gap-1.5"></div>
                     <input type="text" id="editorTagInput" placeholder="#태그 추가" maxlength="21"
                         onkeydown="handleEditorTagKeydown(event)" onblur="commitEditorTagInput()"
-                        class="min-w-[78px] max-w-[140px] flex-1 px-2.5 py-1 rounded-full bg-stone-200/50 dark:bg-stone-800/70 text-[11px] text-stone-700 dark:text-stone-200 placeholder:text-stone-400 outline-none focus:ring-1 focus:ring-amber-400/60">
+                        class="min-w-[84px] max-w-[160px] flex-1 px-2.5 py-1 rounded-full bg-stone-200/50 dark:bg-stone-800/70 text-[11px] text-stone-700 dark:text-stone-200 placeholder:text-stone-400 outline-none focus:ring-1 focus:ring-amber-400/60">
                 </div>
-            <footer class="px-5 py-2.5 safe-bottom flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-3">
-                    <label class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer transition" title="사진 첨부 (최대 10장)">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
+
+                <footer class="px-4 py-2 safe-bottom flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-2">
                         <input type="file" id="editorImageInput" accept="image/*" multiple onchange="handleEditorImages(event)" class="hidden">
-                    </label>
-                    <button type="button" onclick="toggleTimeInput()" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="작성 시간 추가/제거">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        <button type="button" onclick="onEditorPhotoBtnClick()" id="editorPhotoBtn" class="relative p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="사진 첨부 (최대 10장)">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            <span id="editorPhotoBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#E5A44C] text-stone-950 text-[10px] font-bold leading-[16px] text-center shadow-sm">0</span>
+                        </button>
+                        <button type="button" onclick="toggleTimeInput()" class="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition" title="작성 시간 추가/제거">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </button>
+                        <button type="button" onclick="toggleEditorTagBar()" id="editorTagToggleBtn" class="px-3 py-1 rounded-full bg-stone-200/60 dark:bg-stone-800/90 text-[11px] font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-300/60 dark:hover:bg-stone-700 transition inline-flex items-center gap-1" title="태그 열기/닫기">
+                            <span># 태그</span>
+                            <span id="editorTagCountBadge" class="hidden text-[#E5A44C] font-bold">0</span>
+                        </button>
+                    </div>
+                    <button type="button" onclick="saveCurrentDiary()" class="p-2 rounded-xl text-stone-800 dark:text-stone-100 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition" title="저장">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
                         </svg>
                     </button>
-                </div>
-                <button type="button" onclick="saveCurrentDiary()" class="p-2 rounded-xl text-stone-800 dark:text-stone-100 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition" title="저장">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
-                    </svg>
-                </button>
-            </footer>
+                </footer>
             </div>
         </div>
 
@@ -473,7 +480,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <span id="appVersionBadge" class="text-[11px] font-medium text-stone-400 dark:text-stone-500 select-none">v1.0.2</span>
+                    <span id="appVersionBadge" class="text-[11px] font-medium text-stone-400 dark:text-stone-500 select-none">v1.0.3</span>
                 </div>
             </div>
 
@@ -787,7 +794,7 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.2';
+        const APP_VERSION = 'v1.0.3';
         const DIARY_IMAGE_MAX_SIZE = 1600;
         const DIARY_IMAGE_QUALITY = 0.85;
         const THEME_KEY = 'haema_diary_theme_v1';
@@ -2671,8 +2678,44 @@
             renderEditorView();
         }
 
+        let editorTagsExpanded = false;
+        let editorImagesExpanded = false;
+
+        function toggleEditorTagBar() {
+            editorTagsExpanded = !editorTagsExpanded;
+            const sec = document.getElementById('editorTagsSection');
+            const btn = document.getElementById('editorTagToggleBtn');
+            if (sec) sec.classList.toggle('hidden', !editorTagsExpanded);
+            if (btn) btn.classList.toggle('ring-1', editorTagsExpanded);
+            if (btn) btn.classList.toggle('ring-amber-400/60', editorTagsExpanded);
+            if (editorTagsExpanded) {
+                setTimeout(() => {
+                    const input = document.getElementById('editorTagInput');
+                    if (input) input.focus();
+                }, 40);
+            }
+        }
+
+        function onEditorPhotoBtnClick() {
+            if (editorState.images.length === 0) {
+                const input = document.getElementById('editorImageInput');
+                if (input) input.click();
+                return;
+            }
+            editorImagesExpanded = !editorImagesExpanded;
+            renderEditorImages();
+        }
+
         function renderEditorView() {
-            document.getElementById('editorMoodStickerBtn').innerHTML = getEmotionSvg(editorState.mood, 56);
+            editorTagsExpanded = false;
+            editorImagesExpanded = false;
+            const tagSec = document.getElementById('editorTagsSection');
+            const tagBtn = document.getElementById('editorTagToggleBtn');
+            if (tagSec) tagSec.classList.add('hidden');
+            if (tagBtn) {
+                tagBtn.classList.remove('ring-1', 'ring-amber-400/60');
+            }
+            document.getElementById('editorMoodStickerBtn').innerHTML = getEmotionSvg(editorState.mood, 28);
             document.getElementById('editorDateInput').value = editorState.date;
             updateEditorDateLabels();
 
@@ -2693,7 +2736,10 @@
 
         function updateEditorDateLabels() {
             const info = formatDateKorean(editorState.date);
-            document.getElementById('editorDateDisplay').textContent = info.full;
+            const parts = String(editorState.date || '').split('-');
+            const shortDay = (info.dayName || '').replace('요일', '');
+            const compactDate = parts.length === 3 ? `${parts[0]}.${parts[1]}.${parts[2]}${shortDay ? ` (${shortDay})` : ''}` : info.full;
+            document.getElementById('editorDateDisplay').textContent = compactDate;
             document.getElementById('editorDayDisplay').textContent = info.dayName;
         }
 
@@ -2729,6 +2775,11 @@
             if (!list) return;
             const tags = normalizeTags(editorState.tags);
             editorState.tags = tags;
+            const countBadge = document.getElementById('editorTagCountBadge');
+            if (countBadge) {
+                countBadge.textContent = String(tags.length);
+                countBadge.classList.toggle('hidden', tags.length === 0);
+            }
             list.innerHTML = tags.map((t, i) => `
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[11px] font-medium">
                     #${escapeHtml(t)}
@@ -2798,6 +2849,7 @@
                         return;
                     }
                     editorState.images.push(compressed);
+                    editorImagesExpanded = true;
                     renderEditorImages();
                 } catch (e) {
                     failedCount++;
@@ -2828,11 +2880,17 @@
                 r11.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium text-stone-500';
             }
 
+            const photoBadge = document.getElementById('editorPhotoBadge');
+            if (photoBadge) {
+                photoBadge.textContent = String(editorState.images.length);
+                photoBadge.classList.toggle('hidden', editorState.images.length === 0);
+            }
             if (editorState.images.length === 0) {
+                editorImagesExpanded = false;
                 wrap.classList.add('hidden');
                 return;
             }
-            wrap.classList.remove('hidden');
+            wrap.classList.toggle('hidden', !editorImagesExpanded);
             const ratioClass = editorState.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
             grid.innerHTML = editorState.images.map((src, i) => `
                 <div class="relative shrink-0 w-28 snap-start">
