@@ -344,26 +344,20 @@
             </header>
 
             <div class="flex-1 flex flex-col px-5 pt-2 pb-2 overflow-y-auto min-h-0">
-                <div class="flex justify-center mb-1 empty:hidden">
-                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden px-2.5 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
+                <div class="flex justify-center">
+                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="toggleTimeInput()" id="editorTimeBadge" class="hidden mb-1 px-2.5 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-medium text-stone-600 dark:text-stone-300">
                         오전 12:00
                     </button>
                 </div>
-                <textarea id="editorContentInput" placeholder="오늘 하루를 기록해요 (본문에 #여행 처럼 태그를 써도 자동 인식돼요)"
+                <textarea id="editorContentInput" placeholder="오늘 하루를 기록해요"
                     class="diary-font-apply flex-1 w-full min-h-[120px] bg-transparent border-none outline-none resize-none text-stone-800 dark:text-stone-200 placeholder:text-stone-400/80 leading-relaxed"></textarea>
             </div>
 
             <div class="shrink-0 bg-[#FAF8F5] dark:bg-[#171614] border-t border-stone-200/80 dark:border-stone-800">
                 <div id="editorImagesWrapper" class="hidden px-4 pt-2.5 pb-2 border-b border-stone-200/60 dark:border-stone-800/80 space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="text-[11px] text-stone-500 dark:text-stone-400 font-medium">첨부 사진 (<span id="editorImageCount">0</span>/10)</span>
-                            <label for="editorImageInput" class="px-2 py-0.5 rounded-full bg-stone-200/70 dark:bg-stone-800 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-300/70 dark:hover:bg-stone-700 cursor-pointer transition">+ 추가</label>
-                        </div>
-                        <div class="flex items-center gap-1 bg-stone-200/70 dark:bg-stone-800 p-0.5 rounded-lg">
-                            <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="setPhotoRatio('1:1')" id="ratioBtn11" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">1:1</button>
-                            <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="setPhotoRatio('4:3')" id="ratioBtn43" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition">4:3</button>
-                        </div>
+                        <span class="text-[11px] text-stone-500 dark:text-stone-400 font-medium">첨부 사진 (<span id="editorImageCount">0</span>/10)</span>
+
                     </div>
                     <div id="editorImageGrid" class="flex gap-2 overflow-x-auto snap-x no-sb pb-0.5"></div>
                 </div>
@@ -487,7 +481,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.7</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.9</button>
                 </div>
             </div>
 
@@ -801,8 +795,26 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.7';
+        const APP_VERSION = 'v1.0.9';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.0.9',
+                items: [
+                    '본문 안내 문구를 한 줄로 줄이고 시간 배지 빈 여백 수정',
+                    '사진 서랍 1:1 / 4:3 비율 전환 버튼 제거 (1:1 고정, 기존 데이터 유지)',
+                    'Drive 백업 진행 바 부드러운 애니메이션 최적화',
+                    '검색 캐시 키 보강(태그 반영) 및 focus 리스너 정리',
+                    '업데이트 내역 목록을 최근 5개 버전만 유지'
+                ]
+            },
+            {
+                ver: 'v1.0.8',
+                items: [
+                    '작성 화면에서 첨부 사진 누르면 확대(라이트박스) 보기 지원',
+                    '사진 추가(+) 버튼을 사진 썸네일 바로 옆 카드로 이동',
+                    '사진 선택 후 작성 화면 복귀 시 키보드 자동 재포커스 시도'
+                ]
+            },
             {
                 ver: 'v1.0.7',
                 items: [
@@ -826,41 +838,6 @@
                     '태그 입력 중 접기/나가기 시 글자 유실 방지',
                     '해시태그 오인식(URL, C# 등) 완화',
                     '태그로 이동 시 이전 검색어 초기화, escapeHtml 보강, 미사용 스크립트 제거'
-                ]
-            },
-            {
-                ver: 'v1.0.4',
-                items: [
-                    '태그 입력 시 키보드 위 자동완성(열쇠/카드/위치) 바 숨김',
-                    '사진·시간·태그·비율 버튼 눌러도 키보드 안 내려가게 개선',
-                    '설정 버전 버튼 누르면 업데이트 내역 팝업 표시'
-                ]
-            },
-            {
-                ver: 'v1.0.3',
-                items: [
-                    '일기 작성 화면 상단(감정·날짜) 1줄 압축으로 본문 공간 확대',
-                    '하단 툴바 1줄 통합 (# 태그 버튼 + 사진 개수 배지 접이식 서랍)'
-                ]
-            },
-            {
-                ver: 'v1.0.2',
-                items: [
-                    '태그 입력 영역을 하단 툴바와 한 몸으로 고정',
-                    '키보드 올라올 때 화면 중앙 튕김·깜빡임 수정'
-                ]
-            },
-            {
-                ver: 'v1.0.1',
-                items: [
-                    '모바일 키보드 열릴 때 하단 툴바가 키보드 바로 위로 따라오게 개선'
-                ]
-            },
-            {
-                ver: 'v1.0.0',
-                items: [
-                    '설정 화면 오른쪽 아래 현재 버전 표시 및 오류 로그 버전 포함',
-                    '화면 전환 중 Drive 자동 백업 Failed to fetch 오류 개선 및 자동 재시도'
                 ]
             }
         ];
@@ -2792,8 +2769,45 @@
             }
         }
 
+        let pendingEditorRefocus = false;
+        let pendingEditorRefocusTimer = null;
+        function onEditorPickerWinFocus() {
+            clearTimeout(pendingEditorRefocusTimer);
+            pendingEditorRefocusTimer = setTimeout(() => {
+                tryRefocusEditorAfterPicker();
+            }, 180);
+        }
+        function markEditorPendingRefocus() {
+            const content = document.getElementById('editorContentInput');
+            window.removeEventListener('focus', onEditorPickerWinFocus);
+            if (!content || document.activeElement !== content) {
+                pendingEditorRefocus = false;
+                return;
+            }
+            pendingEditorRefocus = true;
+            clearTimeout(pendingEditorRefocusTimer);
+            window.addEventListener('focus', onEditorPickerWinFocus, { once: true });
+        }
+        function tryRefocusEditorAfterPicker() {
+            window.removeEventListener('focus', onEditorPickerWinFocus);
+            if (!pendingEditorRefocus) return;
+            pendingEditorRefocus = false;
+            clearTimeout(pendingEditorRefocusTimer);
+            pendingEditorRefocusTimer = null;
+            const editorView = document.getElementById('editorView');
+            const content = document.getElementById('editorContentInput');
+            if (!editorView || editorView.classList.contains('hidden') || !content) return;
+            content.focus({ preventScroll: true });
+        }
+        function openEditorImageLightbox(idx) {
+            if (!editorState.images || !editorState.images.length) return;
+            currentDetailImages = [...editorState.images];
+            openLightbox(idx);
+        }
+
         function onEditorPhotoBtnClick() {
             if (editorState.images.length === 0) {
+                markEditorPendingRefocus();
                 const input = document.getElementById('editorImageInput');
                 if (input) input.click();
                 return;
@@ -2922,14 +2936,10 @@
             }
         }
 
-        function setPhotoRatio(ratio) {
-            editorState.photoRatio = ratio;
-            renderEditorImages();
-        }
-
         async function handleEditorImages(event) {
             const files = Array.from(event.target.files || []);
             event.target.value = '';
+            tryRefocusEditorAfterPicker();
             if (!files.length) return;
             const mySession = editorSessionSeq;
             const remaining = 10 - editorState.images.length;
@@ -2966,16 +2976,6 @@
             const grid = document.getElementById('editorImageGrid');
             document.getElementById('editorImageCount').textContent = editorState.images.length;
 
-            const r11 = document.getElementById('ratioBtn11');
-            const r43 = document.getElementById('ratioBtn43');
-            if (editorState.photoRatio === '1:1') {
-                r11.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 shadow-sm';
-                r43.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium text-stone-500';
-            } else {
-                r43.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white dark:bg-stone-700 text-stone-800 dark:text-stone-100 shadow-sm';
-                r11.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium text-stone-500';
-            }
-
             const photoBadge = document.getElementById('editorPhotoBadge');
             if (photoBadge) {
                 photoBadge.textContent = String(editorState.images.length);
@@ -2987,13 +2987,20 @@
                 return;
             }
             wrap.classList.toggle('hidden', !editorImagesExpanded);
-            const ratioClass = editorState.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
-            grid.innerHTML = editorState.images.map((src, i) => `
+            const ratioClass = 'aspect-square';
+            const thumbsHtml = editorState.images.map((src, i) => `
                 <div class="relative shrink-0 w-28 snap-start">
-                    <img src="${src}" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700">
-                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="removeEditorImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center">✕</button>
+                    <img src="${src}" onclick="openEditorImageLightbox(${i})" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-pointer active:scale-[0.98] transition-transform">
+                    <button type="button" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); removeEditorImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center">✕</button>
                 </div>
             `).join('');
+            const addTileHtml = editorState.images.length < 10 ? `
+                <label for="editorImageInput" onclick="markEditorPendingRefocus()" class="shrink-0 w-28 ${ratioClass} snap-start rounded-xl border-2 border-dashed border-stone-300 dark:border-stone-700 bg-stone-100/70 dark:bg-stone-800/50 hover:border-amber-400 dark:hover:border-amber-500/70 flex flex-col items-center justify-center gap-1 text-stone-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer transition active:scale-[0.97]" title="사진 추가">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"></path></svg>
+                    <span class="text-[10px] font-medium">추가</span>
+                </label>
+            ` : '';
+            grid.innerHTML = thumbsHtml + addTileHtml;
         }
 
         function closeEditorView() {
@@ -4327,10 +4334,22 @@
                     ? Math.max(0, Math.min(100, Math.round(progress)))
                     : null;
                 box.classList.add('bg-amber-50/90', 'dark:bg-[#2a2010]', 'border-amber-500', 'text-amber-900', 'dark:text-amber-100');
-                const barHtml = pct !== null
-                    ? `<div class="absolute left-0 right-0 bottom-0 h-[3px] bg-amber-500/20"><div class="h-full bg-amber-500 transition-[width] duration-150" style="width:${pct}%"></div></div>`
-                    : '';
-                box.innerHTML = `<div class="flex items-center gap-2">${escapeHtml(msg)}</div>${barHtml}`;
+                let textEl = box.querySelector('[data-diag-text]');
+                let barWrap = box.querySelector('[data-diag-bar-wrap]');
+                let barFill = box.querySelector('[data-diag-bar-fill]');
+                if (!textEl || !barWrap || !barFill) {
+                    box.innerHTML = `<div data-diag-text class="flex items-center gap-2"></div><div data-diag-bar-wrap class="absolute left-0 right-0 bottom-0 h-[3px] bg-amber-500/20"><div data-diag-bar-fill class="h-full bg-amber-500 transition-[width] duration-150" style="width:0%"></div></div>`;
+                    textEl = box.querySelector('[data-diag-text]');
+                    barWrap = box.querySelector('[data-diag-bar-wrap]');
+                    barFill = box.querySelector('[data-diag-bar-fill]');
+                }
+                textEl.textContent = msg;
+                if (pct !== null) {
+                    barWrap.classList.remove('hidden');
+                    barFill.style.width = `${pct}%`;
+                } else {
+                    barWrap.classList.add('hidden');
+                }
             } else if (type === 'success') {
                 box.classList.add('bg-blue-50', 'dark:bg-[#101c2d]', 'border-blue-500', 'text-blue-900', 'dark:text-blue-100');
                 const icon = `<span class="shrink-0 w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center"><svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg></span>`;
@@ -5159,7 +5178,8 @@
         }
         const searchTextCache = new Map();
         function getSearchText(d) {
-            const key = `${d.updatedAt}|${d.date}|${(d.content || '').length}`;
+            const tagKey = Array.isArray(d.tags) ? d.tags.join(',') : '';
+            const key = `${d.updatedAt}|${d.date}|${(d.content || '').length}|${tagKey}`;
             const hit = searchTextCache.get(d.id);
             if (hit && hit.key === key) return hit.text;
             const info = formatDateKorean(d.date);
@@ -5172,6 +5192,12 @@
             const slashed = d.date.replace(/-/g, '/');
             const text = `${d.date} ${compact8} ${compact6} ${spaced} ${dotted} ${slashed} ${yy}.${mm}.${dd} ${info.full} ${info.dayName} ${d.content} ${tagText}`.toLowerCase();
             searchTextCache.set(d.id, { key, text });
+            if (searchTextCache.size > diaries.length + 50) {
+                const liveIds = new Set(diaries.map(x => x.id));
+                for (const id of searchTextCache.keys()) {
+                    if (!liveIds.has(id)) searchTextCache.delete(id);
+                }
+            }
             return text;
         }
 
@@ -5188,7 +5214,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.7</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.9</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
