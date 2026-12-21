@@ -173,9 +173,33 @@
 
         /* 모달 · 라이트박스 */
         #detailModal:not(.hidden), #monthPickerModal:not(.hidden), #deleteModal:not(.hidden), #lightboxModal:not(.hidden) { animation: fadeIn .25s ease both; }
-        #detailModal:not(.hidden) > div, #monthPickerModal:not(.hidden) > div, #deleteModal:not(.hidden) > div { animation: sheetIn .4s var(--ease-out) both; }
+        #detailModal:not(.hidden) > #detailCarouselViewport, #monthPickerModal:not(.hidden) > div, #deleteModal:not(.hidden) > div { animation: sheetIn .4s var(--ease-out) both; }
         #lightboxModal:not(.hidden) > #lightboxTrack { animation: sheetIn .4s var(--ease-out) both; }
-        #detailModal > div, #monthPickerModal > div { border-radius: 28px; }
+        #monthPickerModal > div { border-radius: 28px; }
+        .detail-carousel-card {
+            border-radius: 28px;
+            transition: transform 0.28s var(--ease-out), opacity 0.28s var(--ease-out);
+        }
+        .detail-carousel-card.is-side {
+            transform: scale(0.955);
+            opacity: 0.72;
+            cursor: pointer;
+        }
+        .detail-carousel-card.is-active {
+            transform: scale(1);
+            opacity: 1;
+        }
+        .detail-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.34);
+            transition: transform 0.22s var(--ease-out), background-color 0.22s ease;
+        }
+        .detail-dot.is-active {
+            background: #ffffff;
+            transform: scale(1.28);
+        }
         @keyframes fadeIn { from { opacity: 0; } }
         @keyframes sheetIn { from { opacity: 0; transform: translateY(18px) scale(.96); } }
 
@@ -481,7 +505,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.0.10</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.1.1</button>
                 </div>
             </div>
 
@@ -670,35 +694,12 @@
         </div>
 
         <!-- ===================================================================
-             모달: 일기 상세 보기
+             모달: 일기 상세 보기 (좌우 카드 캐러셀)
              =================================================================== -->
-        <div id="detailModal" onclick="if(event.target===this) closeDetailModal()" class="absolute inset-0 z-40 hidden bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
-            <div class="bg-[#FAF8F5] dark:bg-[#22201D] w-full rounded-3xl shadow-2xl border border-stone-200/80 dark:border-stone-800 overflow-hidden max-h-[85%] flex flex-col">
-                <div class="px-5 pt-4 pb-2 flex items-center justify-between shrink-0">
-                    <button onclick="closeDetailModal()" class="p-2 -ml-2 rounded-xl text-stone-500 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                    <div class="flex items-center gap-1">
-                        <button id="detailStarBtn" type="button" class="p-2 rounded-xl text-stone-400 hover:text-amber-500 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="즐겨찾기"></button>
-                        <button id="detailEditBtn" class="p-2 rounded-xl text-stone-500 hover:text-amber-600 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="수정">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                        </button>
-                        <button id="detailDeleteBtn" class="p-2 rounded-xl text-stone-500 hover:text-rose-600 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="삭제">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        </button>
-                    </div>
-                </div>
-                <div class="px-6 pb-7 pt-1 overflow-y-auto">
-                    <div id="detailMoodIcon" class="flex justify-center mb-2.5"></div>
-                    <div class="text-center mb-5">
-                        <div id="detailDate" class="text-base font-bold text-stone-800 dark:text-stone-100"></div>
-                        <div id="detailDayTime" class="text-xs text-stone-400 mt-0.5"></div>
-                    </div>
-                    <div id="detailContent" class="diary-font-apply diary-content text-stone-700 dark:text-stone-300 leading-relaxed mb-4"></div>
-                    <div id="detailTags" class="hidden flex flex-wrap gap-1.5 mb-4"></div>
-                    <div id="detailImages" class="grid gap-2"></div>
-                </div>
+        <div id="detailModal" onclick="if(event.target===this) closeDetailModal()" class="absolute inset-0 z-40 hidden bg-black/55 backdrop-blur-xs flex flex-col items-center justify-center overflow-hidden">
+            <div id="detailCarouselViewport" onclick="if(event.target===this) closeDetailModal()" class="w-full h-[80%] max-h-[680px] flex items-center overflow-x-auto snap-x snap-mandatory no-sb px-[7.5%] gap-3" style="touch-action: pan-x pan-y;">
             </div>
+            <div id="detailCarouselDots" class="mt-3.5 h-4 flex items-center justify-center gap-2 shrink-0"></div>
         </div>
 
         <!-- 상세 필터 바텀시트 모달 -->
@@ -795,8 +796,32 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.0.10';
+        const APP_VERSION = 'v1.1.2';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.1.2',
+                items: [
+                    '상세 카드에서 태그 눌러 이동하는 기능 복구',
+                    '상세 카드 전환 성능 개선 (레이어 축소, 활성 카드 계산 경량화, 사진 순차 로딩)',
+                    '즐겨찾기 변경 시 목록 갱신을 상세 닫을 때 한 번만 수행'
+                ]
+            },
+            {
+                ver: 'v1.1.1',
+                items: [
+                    '상세 보기 캐러셀을 현재 기준 앞뒤 10개(최대 21개) 슬라이딩 윈도우 방식으로 최적화',
+                    '왼쪽 카드 추가·제거 시 scrollLeft 보정으로 화면 튐 방지 및 멀어진 카드 메모리 자동 해제',
+                    '기존 전체 일기(타임라인) 썸네일 캐시를 그대로 재사용하고 탭 시 원본 확대 유지'
+                ]
+            },
+            {
+                ver: 'v1.1.0',
+                items: [
+                    '메인 화면에서 여는 일기 상세 보기를 좌우 카드 캐러셀 방식으로 변경 (전체 일기 목록 유지)',
+                    '이전/다음 일기 카드가 양옆에 살짝 보이고 스와이프·탭으로 자연스럽게 전환',
+                    '하단 페이지 점 인디케이터 추가 (최대 5개 슬라이딩 표시)'
+                ]
+            },
             {
                 ver: 'v1.0.10',
                 items: [
@@ -819,22 +844,6 @@
                     '작성 화면에서 첨부 사진 누르면 확대(라이트박스) 보기 지원',
                     '사진 추가(+) 버튼을 사진 썸네일 바로 옆 카드로 이동',
                     '사진 선택 후 작성 화면 복귀 시 키보드 자동 재포커스 시도'
-                ]
-            },
-            {
-                ver: 'v1.0.7',
-                items: [
-                    'Drive 백업 상태창 색상/진행 바 표시 (업로드 중 노랑 · 완료 파랑 · 실패 빨강)',
-                    '필터 적용·닫기 시 부드러운 슬라이드 닫힘 모션 추가',
-                    '타임라인 검색창 키보드 위 자동완성/결제 바 숨김',
-                    '날짜 검색 시 20220202처럼 붙여쓴 숫자 입력 지원',
-                    '업데이트 내역 팝업에 최근 5개 버전만 표시'
-                ]
-            },
-            {
-                ver: 'v1.0.6',
-                items: [
-                    '작성 화면에서 사진 삭제·태그 삭제·시간 배지·즐겨찾기 버튼 눌러도 키보드 안 내려가게 개선'
                 ]
             }
         ];
@@ -1348,6 +1357,7 @@
             }
             if (prevTop && prevTop.modal === 'detail' && nextTop.modal !== 'detail') {
                 document.getElementById('detailModal').classList.add('hidden');
+            releaseAllDetailMedia(); flushStarListRefresh();
             }
 
             if (nextTop.modal === 'detail') {
@@ -2750,6 +2760,7 @@
             pushNavFrame({ view: 'editor', diaryId: target.id, modal: null });
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('detailModal').classList.add('hidden');
+            releaseAllDetailMedia(); flushStarListRefresh();
             renderEditorView();
         }
 
@@ -3004,7 +3015,7 @@
                 </div>
             `).join('');
             const addTileHtml = editorState.images.length < 10 ? `
-                <label for="editorImageInput" onclick="markEditorPendingRefocus()" class="shrink-0 w-28 ${ratioClass} snap-start rounded-xl border-2 border-dashed border-stone-300 dark:border-stone-700 bg-stone-100/70 dark:bg-stone-800/50 hover:border-amber-400 dark:hover:border-amber-500/70 flex flex-col items-center justify-center gap-1 text-stone-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer transition active:scale-[0.97]" title="사진 추가">
+                <label for="editorImageInput" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="markEditorPendingRefocus()" class="shrink-0 w-28 ${ratioClass} snap-start rounded-xl border-2 border-dashed border-stone-300 dark:border-stone-700 bg-stone-100/70 dark:bg-stone-800/50 hover:border-amber-400 dark:hover:border-amber-500/70 flex flex-col items-center justify-center gap-1 text-stone-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer transition active:scale-[0.97]" title="사진 추가">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"></path></svg>
                     <span class="text-[10px] font-medium">추가</span>
                 </label>
@@ -3092,68 +3103,390 @@
             }
         }
 
-        // 8. 상세 보기 & 삭제
-        function renderDetailModalDOM(id) {
-            const d = diaries.find(x => x.id === id);
-            if (!d) return false;
+        // 8. 상세 보기 (좌우 카드 캐러셀 · 앞뒤 10개 슬라이딩 윈도우) & 삭제
+        const DETAIL_WINDOW_RADIUS = 10;
+        const DETAIL_WINDOW_BATCH = 10;
+        const DETAIL_WINDOW_MAX = DETAIL_WINDOW_RADIUS * 2 + 1;
+
+        let detailCarouselIds = [];
+        let detailCarouselIndex = 0;
+        let detailWinStart = 0;
+        let detailWinEnd = -1;
+        let detailCarouselScrollBound = false;
+        let detailCarouselScrollTimer = null;
+        let detailCarouselRenderSeq = 0;
+        let detailWindowAdjusting = false;
+
+        function buildDetailCarouselIds(targetId) {
+            let list = [];
+            if (mainSubView === 'timeline' && Array.isArray(timelineState.items) && timelineState.items.some(x => x.id === targetId)) {
+                list = [...timelineState.items].sort((a, b) => a.date.localeCompare(b.date) || (a.updatedAt || 0) - (b.updatedAt || 0));
+            } else {
+                list = [...diaries].sort((a, b) => a.date.localeCompare(b.date) || (a.updatedAt || 0) - (b.updatedAt || 0));
+            }
+            const ids = list.map(x => x.id);
+            return ids.includes(targetId) ? ids : [targetId];
+        }
+
+        function getDiaryPhotoCount(d) {
+            if (!d) return 0;
+            if (typeof d.photoCount === 'number') return d.photoCount;
+            return (d.images && d.images.length) ? d.images.length : 0;
+        }
+
+        function detailCardHtml(d, idx) {
             const info = formatDateKorean(d.date);
-            document.getElementById('detailMoodIcon').innerHTML = getEmotionSvg(d.mood, 56);
-            document.getElementById('detailDate').textContent = info.full;
-            document.getElementById('detailDayTime').textContent = info.dayName + (d.time ? ` · ${d.time}` : '');
-            document.getElementById('detailContent').textContent = d.content;
-
-            const imgsEl = document.getElementById('detailImages');
+            const dTags = getDiaryAllTags(d);
+            const photoCount = getDiaryPhotoCount(d);
             const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
-            imgsEl.dataset.detailDiaryId = id;
-            imgsEl.innerHTML = '';
-            currentDetailImages = [];
+            const escId = escapeHtml(d.id).replace(/'/g, '&#39;');
+            return `
+                <article data-detail-idx="${idx}" data-detail-id="${escapeHtml(d.id)}" onclick="onDetailCardClick(event, ${idx})"
+                    class="detail-carousel-card shrink-0 w-full h-full max-h-full snap-center bg-[#FAF8F5] dark:bg-[#22201D] shadow-2xl border border-stone-200/80 dark:border-stone-800 overflow-hidden flex flex-col">
+                    <div class="px-5 pt-4 pb-2 flex items-center justify-between shrink-0">
+                        <button type="button" onclick="event.stopPropagation(); closeDetailModal()" class="p-2 -ml-2 rounded-xl text-stone-500 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                        <div class="flex items-center gap-1">
+                            <button type="button" data-detail-star="${escapeHtml(d.id)}" onclick="event.stopPropagation(); toggleDiaryStar('${escId}')" class="p-2 rounded-xl text-stone-400 hover:text-amber-500 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="즐겨찾기">${getStarSvg(Boolean(d.starred), 19)}</button>
+                            <button type="button" onclick="event.stopPropagation(); openEditorView('${escId}')" class="p-2 rounded-xl text-stone-500 hover:text-amber-600 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="수정">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            </button>
+                            <button type="button" onclick="event.stopPropagation(); confirmDelete('${escId}')" class="p-2 rounded-xl text-stone-500 hover:text-rose-600 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" title="삭제">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="px-6 pb-6 pt-1 overflow-y-auto flex-1 overscroll-contain">
+                        <div class="flex justify-center mb-2.5">${getEmotionSvg(d.mood, 56)}</div>
+                        <div class="text-center mb-5">
+                            <div class="text-base font-bold text-stone-800 dark:text-stone-100">${info.full}</div>
+                            <div class="text-xs text-stone-400 mt-0.5">${escapeHtml(info.dayName + (d.time ? ` · ${d.time}` : ''))}</div>
+                        </div>
+                        <div class="diary-font-apply diary-content text-stone-700 dark:text-stone-300 leading-relaxed mb-4">${escapeHtml(d.content)}</div>
+                        ${dTags.length > 0 ? `<div class="flex flex-wrap gap-1.5 mb-4">${dTags.map(t => `<button type="button" onclick="event.stopPropagation(); jumpToTagFromDetail('${escapeHtml(t).replace(/'/g, '&#39;')}')" class="px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[11px] font-medium hover:opacity-85 transition">#${escapeHtml(t)}</button>`).join('')}</div>` : ''}
+                        ${photoCount > 0 ? `<div data-detail-imgs="${escapeHtml(d.id)}" data-photo-count-val="${photoCount}" class="relative w-full ${ratioClass} rounded-xl bg-stone-200/50 dark:bg-stone-800/60 overflow-hidden"></div>` : ''}
+                    </div>
+                </article>
+            `;
+        }
 
-            const hasPhotos = (typeof d.photoCount === 'number' ? d.photoCount > 0 : (d.images && d.images.length > 0));
-            if (hasPhotos) {
-                getDiaryImages(d.id).then((imgs) => {
-                    if (imgsEl.dataset.detailDiaryId !== id) return;
-                    if (!imgs || !imgs.length) { imgsEl.innerHTML = ''; return; }
-                    currentDetailImages = imgs.slice();
-                    const n = imgs.length;
+        function releaseDetailCardMedia(card) {
+            if (!card) return;
+            card.querySelectorAll('img').forEach(img => {
+                releaseTimelineImgUrl(img);
+            });
+            const imgsEl = card.querySelector('[data-detail-imgs]');
+            if (imgsEl && imgsEl.dataset.loaded && imgsEl.dataset.loaded !== '0') {
+                imgsEl.innerHTML = '';
+                imgsEl.dataset.loaded = '0';
+                const photoCount = Number(imgsEl.dataset.photoCountVal || 0);
+                const id = imgsEl.dataset.detailImgs;
+                const d = diaries.find(x => x.id === id);
+                const ratioClass = (d && d.photoRatio === '4:3') ? 'aspect-[4/3]' : 'aspect-square';
+                if (photoCount > 0) {
+                    imgsEl.className = `relative w-full ${ratioClass} rounded-xl bg-stone-200/50 dark:bg-stone-800/60 overflow-hidden`;
+                }
+            }
+        }
+
+        function releaseAllDetailMedia() {
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return;
+            vp.querySelectorAll('.detail-carousel-card').forEach(releaseDetailCardMedia);
+        }
+
+        function hydrateDetailCardImages(id, seq, mode = 'thumb') {
+            const d = diaries.find(x => x.id === id);
+            if (!d) return;
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return;
+            const imgsEl = vp.querySelector(`[data-detail-imgs="${CSS.escape ? CSS.escape(id) : id}"]`);
+            if (!imgsEl) return;
+            const photoCount = getDiaryPhotoCount(d);
+            if (photoCount <= 0) return;
+
+            const currentState = imgsEl.dataset.loaded || '0';
+            if (currentState === 'full' || currentState === 'loading-full') return;
+            if (mode === 'thumb' && (currentState === 'thumb' || currentState === 'loading-thumb')) return;
+
+            const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
+            const escId = escapeHtml(d.id).replace(/'/g, '&#39;');
+
+            // 기존 전체 일기(타임라인) 썸네일 캐시 재사용 (추가 파일 생성 없음)
+            if (mode === 'thumb' || photoCount === 1) {
+                if (currentState === 'thumb' || currentState === 'loading-thumb') return;
+                imgsEl.dataset.loaded = 'loading-thumb';
+                loadOrBuildTimelineThumb(d).then((res) => {
+                    if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected) {
+                        if (res && res.isObjectUrl && res.src) {
+                            try { URL.revokeObjectURL(res.src); } catch (e) {}
+                        }
+                        return;
+                    }
+                    if (!res || !res.src) {
+                        imgsEl.dataset.loaded = '0';
+                        return;
+                    }
+                    if (imgsEl.dataset.loaded === 'full' || imgsEl.dataset.loaded === 'loading-full') {
+                        if (res.isObjectUrl && res.src) {
+                            try { URL.revokeObjectURL(res.src); } catch (e) {}
+                        }
+                        return;
+                    }
+                    imgsEl.dataset.loaded = 'thumb';
                     imgsEl.className = 'relative';
-                    imgsEl.innerHTML = `<div id="detailTrack" class="flex gap-2 overflow-x-auto snap-x snap-mandatory no-sb rounded-xl">${
-                        imgs.map((src, i) => `<img src="${src}" onclick="openLightbox(${i})" class="shrink-0 w-full snap-center ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">`).join('')
-                    }</div>` + (n > 1 ? `<div id="detailCount" class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${n}</div>` : '');
-                    const track = document.getElementById('detailTrack');
-                    track.onscroll = () => {
-                        const c = document.getElementById('detailCount');
-                        if (c) c.textContent = `${Math.round(track.scrollLeft / (track.clientWidth + 8)) + 1} / ${n}`;
-                    };
+                    imgsEl.innerHTML = `<img onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', 0)" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">` +
+                        (photoCount > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${photoCount}</div>` : '');
+                    const img = imgsEl.querySelector('img');
+                    if (img) applyTimelineImgResult(img, res);
                 });
+                return;
             }
 
-            const detailStarBtn = document.getElementById('detailStarBtn');
-            if (detailStarBtn) {
-                detailStarBtn.innerHTML = getStarSvg(Boolean(d.starred), 19);
-                detailStarBtn.onclick = () => toggleDiaryStar(d.id);
+            // 활성 카드가 2장 이상이면 사진 슬라이더 로드
+            imgsEl.dataset.loaded = 'loading-full';
+            getDiaryImages(d.id).then((imgs) => {
+                if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected) return;
+                if (!imgs || !imgs.length) {
+                    imgsEl.remove();
+                    return;
+                }
+                imgsEl.querySelectorAll('img').forEach(releaseTimelineImgUrl);
+                imgsEl.dataset.loaded = 'full';
+                const n = imgs.length;
+                imgsEl.className = 'relative';
+                imgsEl.innerHTML = `<div data-photo-track="1" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()" class="flex gap-2 overflow-x-auto snap-x snap-mandatory no-sb rounded-xl">${
+                    imgs.map((src, i) => `<img ${i < 2 ? `src="${src}"` : `data-i="${i}"`} onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', ${i})" class="shrink-0 w-full snap-center ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">`).join('')
+                }</div>` + (n > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${n}</div>` : '');
+                const track = imgsEl.querySelector('[data-photo-track]');
+                if (track && n > 1) {
+                    track.addEventListener('scroll', () => {
+                        const cur = track.clientWidth ? Math.round(track.scrollLeft / (track.clientWidth + 8)) : 0;
+                        [cur + 1, cur + 2].forEach(k => { const im = track.children[k]; if (im && !im.getAttribute('src') && imgs[k]) im.src = imgs[k]; });
+                        const c = imgsEl.querySelector('[data-photo-count]');
+                        if (c && track.clientWidth) c.textContent = `${Math.round(track.scrollLeft / (track.clientWidth + 8)) + 1} / ${n}`;
+                    }, { passive: true });
+                }
+            });
+        }
+
+        async function openDetailCardLightbox(id, imgIdx) {
+            const imgs = await getDiaryImages(id);
+            if (!imgs || !imgs.length) return;
+            currentDetailImages = imgs.slice();
+            openLightbox(imgIdx);
+        }
+
+        function updateDetailCarouselDots(activeIdx) {
+            const dotsEl = document.getElementById('detailCarouselDots');
+            if (!dotsEl) return;
+            const total = detailCarouselIds.length;
+            if (total <= 1) {
+                dotsEl.innerHTML = '';
+                return;
             }
-            const detailTagsEl = document.getElementById('detailTags');
-            if (detailTagsEl) {
-                const dTags = getDiaryAllTags(d);
-                if (dTags.length > 0) {
-                    detailTagsEl.classList.remove('hidden');
-                    detailTagsEl.innerHTML = dTags.map(t => `<button type="button" onclick="jumpToTagFromDetail('${escapeHtml(t).replace(/'/g, '&#39;')}')" class="px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[11px] font-medium hover:opacity-85 transition">#${escapeHtml(t)}</button>`).join('');
-                } else {
-                    detailTagsEl.classList.add('hidden');
-                    detailTagsEl.innerHTML = '';
+            const maxDots = 5;
+            let start = 0;
+            if (total > maxDots) {
+                start = Math.max(0, Math.min(total - maxDots, activeIdx - Math.floor(maxDots / 2)));
+            }
+            const end = Math.min(total, start + maxDots);
+            const html = [];
+            for (let i = start; i < end; i++) {
+                html.push(`<button type="button" onclick="scrollDetailCarouselTo(${i}, 'smooth')" class="detail-dot ${i === activeIdx ? 'is-active' : ''}" aria-label="${i + 1}번째 일기"></button>`);
+            }
+            dotsEl.innerHTML = html.join('');
+        }
+
+        function renderDetailWindowAround(centerIdx) {
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return;
+            releaseAllDetailMedia();
+            const total = detailCarouselIds.length;
+            const byId = new Map(diaries.map(x => [x.id, x]));
+            detailWinStart = Math.max(0, centerIdx - DETAIL_WINDOW_RADIUS);
+            detailWinEnd = Math.min(total - 1, centerIdx + DETAIL_WINDOW_RADIUS);
+            const html = [];
+            for (let i = detailWinStart; i <= detailWinEnd; i++) {
+                const entry = byId.get(detailCarouselIds[i]);
+                if (entry) html.push(detailCardHtml(entry, i));
+            }
+            vp.innerHTML = html.join('');
+        }
+
+        function shiftDetailWindowIfNeeded(activeIdx) {
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp || detailWindowAdjusting) return;
+            const total = detailCarouselIds.length;
+            if (total <= DETAIL_WINDOW_MAX) return;
+
+            const nearLeft = activeIdx - detailWinStart <= 2 && detailWinStart > 0;
+            const nearRight = detailWinEnd - activeIdx <= 2 && detailWinEnd < total - 1;
+            if (!nearLeft && !nearRight) return;
+
+            detailWindowAdjusting = true;
+            const byId = new Map(diaries.map(x => [x.id, x]));
+            const prevSnap = vp.style.scrollSnapType;
+            vp.style.scrollSnapType = 'none';
+
+            if (nearLeft) {
+                const newStart = Math.max(0, detailWinStart - DETAIL_WINDOW_BATCH);
+                const addCount = detailWinStart - newStart;
+                if (addCount > 0) {
+                    const prevWidth = vp.scrollWidth;
+                    const prevLeft = vp.scrollLeft;
+                    const frag = document.createElement('template');
+                    const parts = [];
+                    for (let i = newStart; i < detailWinStart; i++) {
+                        const entry = byId.get(detailCarouselIds[i]);
+                        if (entry) parts.push(detailCardHtml(entry, i));
+                    }
+                    frag.innerHTML = parts.join('');
+                    vp.insertBefore(frag.content, vp.firstChild);
+                    detailWinStart = newStart;
+                    vp.scrollLeft = Math.max(0, prevLeft + (vp.scrollWidth - prevWidth));
+                }
+                while (detailWinEnd - detailWinStart + 1 > DETAIL_WINDOW_MAX && detailWinEnd > activeIdx + 2) {
+                    const last = vp.lastElementChild;
+                    if (!last) break;
+                    releaseDetailCardMedia(last);
+                    last.remove();
+                    detailWinEnd--;
+                }
+            } else if (nearRight) {
+                const newEnd = Math.min(total - 1, detailWinEnd + DETAIL_WINDOW_BATCH);
+                if (newEnd > detailWinEnd) {
+                    const frag = document.createElement('template');
+                    const parts = [];
+                    for (let i = detailWinEnd + 1; i <= newEnd; i++) {
+                        const entry = byId.get(detailCarouselIds[i]);
+                        if (entry) parts.push(detailCardHtml(entry, i));
+                    }
+                    frag.innerHTML = parts.join('');
+                    vp.appendChild(frag.content);
+                    detailWinEnd = newEnd;
+                }
+                if (detailWinEnd - detailWinStart + 1 > DETAIL_WINDOW_MAX && detailWinStart < activeIdx - 2) {
+                    const prevWidth = vp.scrollWidth;
+                    const prevLeft = vp.scrollLeft;
+                    while (detailWinEnd - detailWinStart + 1 > DETAIL_WINDOW_MAX && detailWinStart < activeIdx - 2) {
+                        const first = vp.firstElementChild;
+                        if (!first) break;
+                        releaseDetailCardMedia(first);
+                        first.remove();
+                        detailWinStart++;
+                    }
+                    vp.scrollLeft = Math.max(0, prevLeft - (prevWidth - vp.scrollWidth));
                 }
             }
 
-            document.getElementById('detailEditBtn').onclick = () => openEditorView(d.id);
-            document.getElementById('detailDeleteBtn').onclick = () => confirmDelete(d.id);
+            requestAnimationFrame(() => {
+                vp.style.scrollSnapType = prevSnap || '';
+                detailWindowAdjusting = false;
+            });
+        }
+
+        function updateDetailCarouselActiveState(activeIdx) {
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return;
+            detailCarouselIndex = activeIdx;
+            const cards = vp.querySelectorAll('.detail-carousel-card');
+            cards.forEach((c) => {
+                const ci = Number(c.dataset.detailIdx);
+                const isActive = ci === activeIdx;
+                c.classList.toggle('is-active', isActive);
+                c.classList.toggle('is-side', !isActive);
+                // 활성+양옆만 유지하고 멀어진 카드 이미지는 즉시 해제
+                if (Math.abs(ci - activeIdx) > 2) {
+                    releaseDetailCardMedia(c);
+                }
+            });
+            updateDetailCarouselDots(activeIdx);
+            const activeId = detailCarouselIds[activeIdx];
+            if (activeId) {
+                const top = getTopNav();
+                if (top && top.modal === 'detail') top.diaryId = activeId;
+                const seq = detailCarouselRenderSeq;
+                hydrateDetailCardImages(activeId, seq, 'full');
+                [activeIdx - 1, activeIdx + 1].forEach(i => {
+                    if (i >= 0 && i < detailCarouselIds.length) {
+                        hydrateDetailCardImages(detailCarouselIds[i], seq, 'thumb');
+                    }
+                });
+            }
+            shiftDetailWindowIfNeeded(activeIdx);
+        }
+
+        function scrollDetailCarouselTo(idx, behavior = 'instant') {
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return;
+            if (idx < detailWinStart || idx > detailWinEnd) {
+                renderDetailWindowAround(idx);
+            }
+            const card = vp.querySelector(`.detail-carousel-card[data-detail-idx="${idx}"]`);
+            if (!card) return;
+            const targetLeft = card.offsetLeft - (vp.clientWidth - card.offsetWidth) / 2;
+            vp.scrollTo({ left: Math.max(0, targetLeft), behavior });
+            updateDetailCarouselActiveState(idx);
+        }
+
+        function onDetailCardClick(event, idx) {
+            if (idx !== detailCarouselIndex) {
+                event.stopPropagation();
+                scrollDetailCarouselTo(idx, 'smooth');
+            }
+        }
+
+        function bindDetailCarouselScroll() {
+            if (detailCarouselScrollBound) return;
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return;
+            detailCarouselScrollBound = true;
+            vp.addEventListener('scroll', () => {
+                if (detailWindowAdjusting) return;
+                clearTimeout(detailCarouselScrollTimer);
+                detailCarouselScrollTimer = setTimeout(() => {
+                    if (detailWindowAdjusting) return;
+                    const cards = vp.querySelectorAll('.detail-carousel-card');
+                    if (!cards.length) return;
+                    const center = vp.scrollLeft + vp.clientWidth / 2;
+                    const first = cards[0];
+                    const step = (cards.length > 1 ? cards[1].offsetLeft - first.offsetLeft : first.offsetWidth) || 1;
+                    const firstIdx = Number(first.dataset.detailIdx);
+                    const rel = Math.round((center - first.offsetLeft - first.offsetWidth / 2) / step);
+                    const bestIdx = Math.max(firstIdx, Math.min(firstIdx + cards.length - 1, firstIdx + rel));
+                    if (bestIdx !== detailCarouselIndex) {
+                        updateDetailCarouselActiveState(bestIdx);
+                    }
+                }, 40);
+            }, { passive: true });
+        }
+
+        function renderDetailModalDOM(id) {
+            const d = diaries.find(x => x.id === id);
+            if (!d) return false;
+            const vp = document.getElementById('detailCarouselViewport');
+            if (!vp) return false;
+            bindDetailCarouselScroll();
+            detailCarouselRenderSeq++;
+            detailCarouselIds = buildDetailCarouselIds(id);
+            const targetIdx = Math.max(0, detailCarouselIds.indexOf(id));
+            renderDetailWindowAround(targetIdx);
+            detailCarouselIndex = targetIdx;
+            requestAnimationFrame(() => {
+                scrollDetailCarouselTo(targetIdx, 'instant');
+            });
             return true;
         }
 
         function openDetailModal(id) {
-            if (!renderDetailModalDOM(id)) return;
             const baseView = mainSubView === 'timeline' ? 'timeline' : 'calendar';
             pushNavFrame({ view: baseView, diaryId: id, modal: 'detail' });
             document.getElementById('detailModal').classList.remove('hidden');
+            if (!renderDetailModalDOM(id)) {
+                closeDetailModal();
+            }
         }
 
         async function toggleDiaryStar(id) {
@@ -3163,18 +3496,17 @@
             const prevUpdated = d.updatedAt;
             d.starred = !prev;
             d.updatedAt = Date.now();
-            const btn = document.getElementById('detailStarBtn');
+            const vp = document.getElementById('detailCarouselViewport');
+            const btn = vp ? vp.querySelector(`[data-detail-star="${CSS.escape ? CSS.escape(id) : id}"]`) : null;
             if (btn) btn.innerHTML = getStarSvg(Boolean(d.starred), 19);
             const ok = await saveMetaOnly(true);
             if (!ok) {
                 d.starred = prev;
                 d.updatedAt = prevUpdated;
-                if (btn) btn.innerHTML = getStarSvg(prev, 19);
+                if (btn) btn.innerHTML = getStarSvg(Boolean(d.starred), 19);
                 return;
             }
-            if (mainSubView === 'calendar') renderCalendar(false);
-            else renderTimeline();
-            showToast(d.starred ? '즐겨찾기에 추가했어요.' : '즐겨찾기에서 해제했어요.');
+            starListsDirty = true;
         }
 
         function jumpToTagFromDetail(tag) {
@@ -3183,10 +3515,17 @@
             if (tlInput) tlInput.value = '';
             if (getTopNav().modal === 'detail') navStack.pop();
             document.getElementById('detailModal').classList.add('hidden');
-            if (getTopNav().view !== 'timeline') {
-                pushNavFrame({ view: 'timeline', diaryId: null, modal: null });
-            }
+            releaseAllDetailMedia();
+            if (getTopNav().view !== 'timeline') pushNavFrame({ view: 'timeline', diaryId: null, modal: null });
             applyMainSubViewUI('timeline');
+        }
+
+        // 별 토글 후 목록 갱신은 상세를 닫을 때 한 번만
+        let starListsDirty = false;
+        function flushStarListRefresh() {
+            if (!starListsDirty) return;
+            starListsDirty = false;
+            if (mainSubView === 'timeline') renderTimeline(); else renderCalendar();
         }
 
         function closeDetailModal() {
@@ -3195,6 +3534,7 @@
                 return;
             }
             document.getElementById('detailModal').classList.add('hidden');
+            releaseAllDetailMedia(); flushStarListRefresh();
         }
 
         let isDeletingDiary = false;
@@ -3233,6 +3573,7 @@
                     if (getTopNav().modal === 'detail') navStack.pop();
                     document.getElementById('deleteModal').classList.add('hidden');
                     document.getElementById('detailModal').classList.add('hidden');
+            releaseAllDetailMedia(); flushStarListRefresh();
                     const curTop = getTopNav();
                     if (curTop.view === 'calendar') renderCalendar();
                     else {
@@ -5223,7 +5564,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.0.10</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.1.1</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
