@@ -403,7 +403,8 @@
             </header>
 
             <!-- 4-1. 설정 메인 메뉴 -->
-            <div id="settingsMenuPage" class="p-5 space-y-1 overflow-y-auto">
+            <div id="settingsMenuPage" class="flex-1 flex flex-col p-5 safe-bottom overflow-y-auto">
+                <div class="space-y-1">
                 <button onclick="openSettingsSub('font')" class="w-full px-3 py-3.5 rounded-2xl flex items-center justify-between hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">
                     <div class="flex items-center gap-4">
                         <span class="w-6 text-center font-serif text-lg font-bold text-stone-700 dark:text-stone-300">T</span>
@@ -469,6 +470,10 @@
                     </div>
                     <span id="settingsErrorsBadge" class="text-xs text-stone-400">0</span>
                 </button>
+                </div>
+                <div class="mt-auto pt-6 flex justify-end">
+                    <span id="appVersionBadge" class="text-[11px] font-medium text-stone-400 dark:text-stone-500 select-none">v1.0.0</span>
+                </div>
             </div>
 
             <!-- 4-2. 폰트 설정 페이지 -->
@@ -781,6 +786,7 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
+        const APP_VERSION = 'v1.0.0';
         const DIARY_IMAGE_MAX_SIZE = 1600;
         const DIARY_IMAGE_QUALITY = 0.85;
         const THEME_KEY = 'haema_diary_theme_v1';
@@ -823,7 +829,7 @@
                 ? `moods=[${(timelineFilter.moods || []).join(',')}], tags=[${(timelineFilter.tags || []).join(',')}], photo=${Boolean(timelineFilter.photoOnly)}, star=${Boolean(timelineFilter.starredOnly)}`
                 : '-';
             const lines = [
-                '[해마 일기 PWA 오류 로그]',
+                `[해마 일기 PWA 오류 로그] (${APP_VERSION})`,
                 `- 시각: ${nowStr}`,
                 `- 뷰: ${viewMode} / 일기: ${Array.isArray(diaries) ? diaries.length : 0}편 / 휴지통: ${Array.isArray(trashItems) ? trashItems.length : 0}편`,
                 `- Drive: ${driveState}`,
@@ -3089,6 +3095,8 @@
 
             if (page === 'menu') {
                 document.getElementById('settingsMenuPage').classList.remove('hidden');
+                const vb = document.getElementById('appVersionBadge');
+                if (vb) vb.textContent = APP_VERSION;
                 document.getElementById('settingsCloudBadge').textContent = isGDriveTokenValid() ? '연동됨' : (gdriveConfig.clientId ? '로그인 필요' : '미연동');
                 applyBackupStatusDot(document.getElementById('settingsCloudStatusDot'));
                 const tb = document.getElementById('settingsTrashBadge');
