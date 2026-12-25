@@ -162,13 +162,13 @@
         @keyframes viewSlide { from { opacity: 0; transform: translateY(16px); } }
 
         /* 감정 선택: 순서대로 톡톡 등장 + 호버 */
-        #moodGrid > button { animation: moodPop .18s var(--ease-spring) both; transition: transform .14s var(--ease-spring), background-color 0s; }
-        #moodGrid > button:hover { transform: translateY(-4px) scale(1.06); }
-        #moodGrid > :nth-child(1) { animation-delay: .01s; } #moodGrid > :nth-child(2) { animation-delay: .02s; }
-        #moodGrid > :nth-child(3) { animation-delay: .03s; } #moodGrid > :nth-child(4) { animation-delay: .04s; }
-        #moodGrid > :nth-child(5) { animation-delay: .05s; } #moodGrid > :nth-child(6) { animation-delay: .06s; }
-        #moodGrid > :nth-child(7) { animation-delay: .07s; } #moodGrid > :nth-child(8) { animation-delay: .08s; }
-        #moodGrid > :nth-child(9) { animation-delay: .09s; }
+        #moodPager > div > button { animation: moodPop .18s var(--ease-spring) both; transition: transform .14s var(--ease-spring), background-color 0s; }
+        #moodPager > div > button:hover { transform: translateY(-4px) scale(1.06); }
+        #moodPager > div > :nth-child(1) { animation-delay: .01s; } #moodPager > div > :nth-child(2) { animation-delay: .02s; }
+        #moodPager > div > :nth-child(3) { animation-delay: .03s; } #moodPager > div > :nth-child(4) { animation-delay: .04s; }
+        #moodPager > div > :nth-child(5) { animation-delay: .05s; } #moodPager > div > :nth-child(6) { animation-delay: .06s; }
+        #moodPager > div > :nth-child(7) { animation-delay: .07s; } #moodPager > div > :nth-child(8) { animation-delay: .08s; }
+        #moodPager > div > :nth-child(9) { animation-delay: .09s; }
         .mood-dot {
             width: 6px;
             height: 6px;
@@ -525,7 +525,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.2.3</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.1</button>
                 </div>
             </div>
 
@@ -660,10 +660,10 @@
                     </div>
                 </div>
             </div>
-            <!-- 4-5. 휴지통 페이지 (7일 보관) -->
+            <!-- 4-5. 휴지통 페이지 (30일 보관) -->
             <div id="settingsTrashPage" class="hidden flex-1 flex flex-col overflow-hidden">
                 <div class="px-5 py-3 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between gap-2 shrink-0">
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400">삭제된 일기는 7일간 보관 후 자동 삭제됩니다.</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400">삭제된 일기는 30일간 보관 후 자동 삭제됩니다.</span>
                     <button type="button" onclick="emptyTrash()" class="shrink-0 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">비우기</button>
                 </div>
                 <div id="trashList" class="flex-1 p-5 space-y-2.5 overflow-y-auto safe-bottom"></div>
@@ -765,7 +765,7 @@
         <div id="deleteModal" class="absolute inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
             <div class="bg-white dark:bg-stone-900 w-full max-w-xs rounded-2xl p-5 shadow-xl border border-stone-200 dark:border-stone-800 text-center">
                 <h3 class="font-bold text-sm text-stone-900 dark:text-stone-100">이 일기를 삭제할까요?</h3>
-                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">휴지통에서 7일간 복원할 수 있습니다.</p>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">휴지통에서 30일간 복원할 수 있습니다.</p>
                 <div class="flex gap-2">
                     <button onclick="closeDeleteModal()" class="flex-1 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold">취소</button>
                     <button id="confirmDeleteBtn" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold">삭제</button>
@@ -817,40 +817,47 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.2.3';
+        const APP_VERSION = 'v1.3.1';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.1',
+                items: [
+                    '저장 실패 시 임시저장 초안이 지워지던 버그 수정 (성공 시점에만 삭제)',
+                    '추가분 백업 성공 일기를 lastSyncedEntryMap에 기록해 미백업 N편 개수가 정확히 줄어들도록 수정',
+                    '임시저장 복원 시 없는 함수 호출을 renderEditorView(true)로 교체해 감정·태그 UI 즉시 반영',
+                    '편집창 단순 닫기 시 초안 보존 및 휴지통 안내 문구 7일 → 30일 전면 통일'
+                ]
+            },
+            {
+                ver: 'v1.3.0',
+                items: [
+                    '작성 중 자동 임시저장 추가 (앱이 꺼져도 재오픈 시 이어쓰기 확인)',
+                    '홈 상단 Drive 칩에 미백업 일기 개수 표시 (미백업 N편)',
+                    '백업 시 사진 읽기 실패하면 빈 목록으로 덮어쓰지 않고 중단·안내',
+                    '복원 시 삭제 기록은 즉시 삭제 대신 휴지통 이동 및 더 최신 로컬 일기 보호',
+                    '휴지통 보관 기간 7일 → 30일 연장'
+                ]
+            },
+            {
+                ver: 'v1.2.5',
+                items: [
+                    'updateFilterMoodStates가 필터 감정 버튼의 컴팩트·중앙정렬 클래스를 덮어쓰던 버그 수정',
+                    '상세 필터 재오픈 시 선택된 감정이 있는 페이지로 자동 스크롤 및 하단 점 동기화',
+                    '감정 선택 팝 애니메이션을 2페이지 이상 모든 페이지에 동일 적용'
+                ]
+            },
+            {
+                ver: 'v1.2.4',
+                items: [
+                    '상세 카드 연속 스와이프 시 중간에 끊기며 롤백되던 현상 수정 (터치·관성 스크롤 정착 후에만 윈도우 이동, 배치 10→5 축소)',
+                    '상세 필터 태그 선택 시 체크(✓) 표시 제거 및 굵기 고정으로 옆 태그 밀림 방지'
+                ]
+            },
             {
                 ver: 'v1.2.3',
                 items: [
                     '상세 필터 감정 아이콘을 시안 A(34px)로 확대하고 컴팩트 버튼 박스는 그대로 유지',
                     '감정 선택·상세 필터 버튼에 중앙 정렬(text-center · w-full) 명시 및 군대 헬멧 본체 중심 보정'
-                ]
-            },
-            {
-                ver: 'v1.2.2',
-                items: [
-                    '방탄헬멧 감정 아이콘을 맑음 표정 + 피부색 배경 버전으로 교체하고 이름을 군대로 변경'
-                ]
-            },
-            {
-                ver: 'v1.2.1',
-                items: [
-                    '턱끈이 완성된 방탄헬멧 감정 아이콘(훈련)을 감정 선택 2페이지에 추가',
-                    '상세 필터 감정 칸을 시안 B(28px · py-1 gap-1 rounded-xl) 컴팩트 크기로 축소'
-                ]
-            },
-            {
-                ver: 'v1.2.0',
-                items: [
-                    '상세 필터 감정 영역을 9개 단위 좌우 스와이프 페이지 및 페이지 점 인디케이터로 변경',
-                    '맑음(해) 감정 아이콘을 시안 A(1.03 여백 · 60px, scale 제거)로 복귀',
-                    '감정 선택 화면 제목에서 ✨ 이모지 제거'
-                ]
-            },
-            {
-                ver: 'v1.1.9',
-                items: [
-                    '맑음(해) 감정 아이콘 여백을 1.03배로 줄이고 표시 배율 1.1배(60px 기준 66px)를 적용해 기존 구름 아이콘과 체감 크기 균형 맞춤'
                 ]
             }
         ];
@@ -887,7 +894,7 @@
         const GDRIVE_CONFIG_KEY = 'haema_diary_gdrive_config_v1';
         const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
         const TRASH_META_KEY = 'haema_diary_trash_v1';
-        const TRASH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+        const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
         const ERROR_LOG_KEY = 'haema_diary_err_log_v1';
         const ERROR_LOG_MAX = 20;
         let trashItems = [];
@@ -1217,6 +1224,8 @@
             initCalendarSwipe();
             initFilterSheetSwipe();
             initBackNavigation();
+            const edInput = document.getElementById('editorContentInput');
+            if (edInput) edInput.addEventListener('input', scheduleSaveEditorDraft);
             updateCloudStatusUI();
             await loadDiaries();
             await loadTrash();
@@ -1691,6 +1700,14 @@
             } catch (e) {}
             const d = diaries.find(x => x.id === id);
             return (d && Array.isArray(d.images)) ? d.images : [];
+        }
+
+        async function getDiaryImagesStrict(d) {
+            if (!d || !d.photoCount) return [];
+            const rec = await idbGet(DIARY_ENTRY_PREFIX + d.id);
+            if (rec && Array.isArray(rec.images) && rec.images.length > 0) return rec.images;
+            if (Array.isArray(d.images) && d.images.length > 0) return d.images;
+            throw new Error(`${d.date || d.id} 일기의 사진 읽기에 실패해 백업을 중단했습니다. 기존 백업은 그대로 유지됩니다.`);
         }
 
         async function saveDiaryEntryRecord(id, images) {
@@ -2898,7 +2915,7 @@
             renderEditorImages();
         }
 
-        function renderEditorView() {
+        function renderEditorView(skipDraftCheck = false) {
             editorTagsExpanded = false;
             editorImagesExpanded = false;
             const tagSec = document.getElementById('editorTagsSection');
@@ -2919,6 +2936,7 @@
             renderEditorTags();
             renderEditorImages();
             document.getElementById('editorView').classList.remove('hidden');
+            if (!skipDraftCheck) setTimeout(maybeRestoreEditorDraft, 50);
         }
 
         function onEditorDateChange() {
@@ -3095,6 +3113,65 @@
             document.getElementById('mainView').classList.remove('hidden');
         }
 
+        const EDITOR_DRAFT_KEY = 'haema_editor_draft_v1';
+        let editorDraftTimer = null;
+        function readEditorDraft() {
+            try {
+                const raw = localStorage.getItem(EDITOR_DRAFT_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) { return null; }
+        }
+        function clearEditorDraft() {
+            clearTimeout(editorDraftTimer);
+            try { localStorage.removeItem(EDITOR_DRAFT_KEY); } catch (e) {}
+        }
+        function scheduleSaveEditorDraft() {
+            clearTimeout(editorDraftTimer);
+            editorDraftTimer = setTimeout(() => {
+                const input = document.getElementById('editorContentInput');
+                if (!input) return;
+                const view = document.getElementById('editorView');
+                if (!view || view.classList.contains('hidden')) return;
+                const content = input.value;
+                const origContent = editorInitialSnapshot ? (editorInitialSnapshot.content || '') : '';
+                if (!content.trim() && !origContent) { clearEditorDraft(); return; }
+                if (content.trim() === origContent) { clearEditorDraft(); return; }
+                try {
+                    localStorage.setItem(EDITOR_DRAFT_KEY, JSON.stringify({
+                        id: editorState.id || null,
+                        date: editorState.date || '',
+                        mood: editorState.mood || 'joy',
+                        time: editorState.time || '',
+                        starred: Boolean(editorState.starred),
+                        tags: normalizeTags(editorState.tags),
+                        content,
+                        savedAt: Date.now()
+                    }));
+                } catch (e) {}
+            }, 400);
+        }
+        function maybeRestoreEditorDraft() {
+            const draft = readEditorDraft();
+            if (!draft || !draft.content || !draft.content.trim()) return;
+            const sameTarget = (draft.id && draft.id === editorState.id) ||
+                               (!draft.id && !editorState.id && draft.date === editorState.date);
+            if (!sameTarget) return;
+            const input = document.getElementById('editorContentInput');
+            if (!input) return;
+            if (draft.content.trim() === (input.value || '').trim()) return;
+            if (confirm('작성 중이던 임시저장 글이 있습니다. 이어서 쓸까요?')) {
+                editorState.mood = draft.mood || editorState.mood;
+                editorState.time = draft.time || editorState.time;
+                editorState.starred = Boolean(draft.starred);
+                editorState.tags = normalizeTags(draft.tags);
+                editorState.content = draft.content;
+                renderEditorView(true);
+                showToast('임시저장 글을 불러왔어요.');
+            } else {
+                clearEditorDraft();
+            }
+        }
+
         let isSavingDiary = false;
         async function saveCurrentDiary() {
             if (isSavingDiary) return;
@@ -3137,6 +3214,8 @@
                 if (!ok) throw new Error('meta save failed');
 
                 editorInitialSnapshot = null;
+                clearEditorDraft();
+                updateCloudStatusUI();
                 showToast(orig ? '일기가 수정되었습니다.' : '일기가 저장되었습니다.');
                 diaryTagsCache.delete(targetId);
                 purgeThumbsForDiary(targetId, thumbBaseKeyFor(meta));
@@ -3167,7 +3246,7 @@
 
         // 8. 상세 보기 (좌우 카드 캐러셀 · 앞뒤 10개 슬라이딩 윈도우) & 삭제
         const DETAIL_WINDOW_RADIUS = 10;
-        const DETAIL_WINDOW_BATCH = 10;
+        const DETAIL_WINDOW_BATCH = 5;
         const DETAIL_WINDOW_MAX = DETAIL_WINDOW_RADIUS * 2 + 1;
 
         let detailCarouselIds = [];
@@ -3178,6 +3257,8 @@
         let detailCarouselScrollTimer = null;
         let detailCarouselRenderSeq = 0;
         let detailWindowAdjusting = false;
+        let detailIsTouching = false;
+        let detailShiftTimer = null;
 
         function buildDetailCarouselIds(targetId) {
             let list = [];
@@ -3402,7 +3483,19 @@
             vp.innerHTML = html.join('');
         }
 
+        function scheduleDetailWindowShift(activeIdx) {
+            clearTimeout(detailShiftTimer);
+            detailShiftTimer = setTimeout(() => {
+                if (detailIsTouching || detailWindowAdjusting) {
+                    scheduleDetailWindowShift(detailCarouselIndex);
+                    return;
+                }
+                shiftDetailWindowIfNeeded(activeIdx);
+            }, 180);
+        }
+
         function shiftDetailWindowIfNeeded(activeIdx) {
+            if (detailIsTouching) return;
             const vp = document.getElementById('detailCarouselViewport');
             if (!vp || detailWindowAdjusting) return;
             const total = detailCarouselIds.length;
@@ -3510,7 +3603,7 @@
                     }
                 });
             }
-            shiftDetailWindowIfNeeded(activeIdx);
+            scheduleDetailWindowShift(activeIdx);
         }
 
         function scrollDetailCarouselTo(idx, behavior = 'instant') {
@@ -3593,6 +3686,8 @@
             // 모바일 웹뷰 등에서 내부 세로 스크롤이 가로 스와이프를 삼키는 경우를 대비한 스와이프 보강
             let swipeStartX = 0, swipeStartY = 0, swipeStartLeft = 0, swipeStartIdx = 0, swipeActive = false;
             vp.addEventListener('touchstart', (e) => {
+                detailIsTouching = true;
+                clearTimeout(detailShiftTimer);
                 if (e.touches.length !== 1) { swipeActive = false; return; }
                 const target = e.target;
                 if (target && target.closest && target.closest('[data-photo-track]')) {
@@ -3606,7 +3701,18 @@
                 swipeStartIdx = detailCarouselIndex;
             }, { passive: true });
 
+            const onTouchFinish = () => {
+                detailIsTouching = false;
+                scheduleDetailWindowShift(detailCarouselIndex);
+            };
+
+            vp.addEventListener('touchcancel', () => {
+                swipeActive = false;
+                onTouchFinish();
+            }, { passive: true });
+
             vp.addEventListener('touchend', (e) => {
+                onTouchFinish();
                 if (!swipeActive || !e.changedTouches || !e.changedTouches.length) return;
                 swipeActive = false;
                 const dx = e.changedTouches[0].clientX - swipeStartX;
@@ -3617,6 +3723,12 @@
                 const nextIdx = Math.max(0, Math.min(detailCarouselIds.length - 1, swipeStartIdx + (dx < 0 ? 1 : -1)));
                 if (nextIdx !== detailCarouselIndex) {
                     scrollDetailCarouselTo(nextIdx, 'smooth');
+                }
+            }, { passive: true });
+
+            vp.addEventListener('scrollend', () => {
+                if (!detailIsTouching && !detailWindowAdjusting) {
+                    shiftDetailWindowIfNeeded(detailCarouselIndex);
                 }
             }, { passive: true });
         }
@@ -3739,7 +3851,7 @@
                         renderTimeline();
                         if (typeof curTop.scrollTop === 'number') restoreTimelineScroll(curTop.scrollTop);
                     }
-                    showToast('휴지통으로 이동했습니다. (7일 보관)');
+                    showToast('휴지통으로 이동했습니다. (30일 보관)');
                 } finally {
                     isDeletingDiary = false;
                 }
@@ -4030,6 +4142,24 @@
             updateCloudStatusUI();
         }
 
+        function countUnsyncedDiaries() {
+            const baseMap = gdriveConfig.lastBaseSync && gdriveConfig.lastBaseSync.entryUpdatedMap;
+            const deltaMap = gdriveConfig.lastSyncedEntryMap || null;
+            if (!baseMap && !deltaMap) {
+                return gdriveConfig.lastSyncedAt ? diaries.filter(d => Number(d.updatedAt || 0) > Number(gdriveConfig.lastSyncedAt)).length : 0;
+            }
+            let count = 0;
+            for (let i = 0; i < diaries.length; i++) {
+                const d = diaries[i];
+                const syncedTs = Math.max(
+                    Number((baseMap && baseMap[d.id]) || 0),
+                    Number((deltaMap && deltaMap[d.id]) || 0)
+                );
+                if (!syncedTs || Number(d.updatedAt || 0) > syncedTs) count++;
+            }
+            return count;
+        }
+
         function updateCloudStatusUI(state = null) {
             const dot = document.getElementById('cloudStatusDot');
             const text = document.getElementById('cloudStatusText');
@@ -4037,9 +4167,19 @@
 
             if (state === 'syncing') { dot.classList.add('bg-amber-500', 'animate-pulse'); text.textContent = '저장중'; return; }
             if (state === 'error') { dot.classList.add('bg-rose-500'); text.textContent = '오류'; return; }
-            if (isGDriveTokenValid()) { dot.classList.add('bg-blue-500'); text.textContent = 'Drive 연결됨'; }
-            else if (gdriveConfig.autoSync && gdriveConfig.lastSyncedAt) { dot.classList.add('bg-amber-500'); text.textContent = '재로그인'; }
-            else { dot.classList.add('bg-stone-400'); text.textContent = 'Google Drive'; }
+            const unsynced = countUnsyncedDiaries();
+            if (isGDriveTokenValid()) {
+                if (unsynced > 0) { dot.classList.add('bg-amber-500'); text.textContent = `미백업 ${unsynced}편`; }
+                else { dot.classList.add('bg-blue-500'); text.textContent = 'Drive 연결됨'; }
+            }
+            else if (gdriveConfig.autoSync && gdriveConfig.lastSyncedAt) {
+                dot.classList.add('bg-amber-500');
+                text.textContent = unsynced > 0 ? `미백업 ${unsynced}편` : '재로그인';
+            }
+            else {
+                dot.classList.add(unsynced > 0 ? 'bg-amber-500' : 'bg-stone-400');
+                text.textContent = unsynced > 0 ? `미백업 ${unsynced}편` : 'Google Drive';
+            }
         }
 
         const GDRIVE_OAUTH_PENDING_KEY = 'haema_gdrive_oauth_pending_v1';
@@ -4262,7 +4402,7 @@
             const parts = ['[\n'];
             for (let i = 0; i < targetList.length; i++) {
                 const d = targetList[i];
-                const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                const imgs = d.photoCount ? await getDiaryImagesStrict(d) : [];
                 const entryObj = { ...stripDiaryMeta(d, imgs), images: imgs };
                 parts.push((i > 0 ? ',\n' : '') + JSON.stringify(entryObj));
             }
@@ -4421,7 +4561,7 @@
                     ];
                     for (let i = 0; i < dirtyDiaries.length; i++) {
                         const d = dirtyDiaries[i];
-                        const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                        const imgs = d.photoCount ? await getDiaryImagesStrict(d) : [];
                         deltaParts.push((i > 0 ? ',' : '') + JSON.stringify({ ...stripDiaryMeta(d, imgs), images: imgs }));
                     }
                     deltaParts.push(']}');
@@ -4430,6 +4570,13 @@
                         if (!isAuto) showDiagnostic(`추가분 업로드 중... (${pct}%)`, 'progress', pct);
                     }, existingMap);
 
+                    if (!gdriveConfig.lastSyncedEntryMap || typeof gdriveConfig.lastSyncedEntryMap !== 'object') {
+                        gdriveConfig.lastSyncedEntryMap = {};
+                    }
+                    for (let i = 0; i < dirtyDiaries.length; i++) {
+                        const dd = dirtyDiaries[i];
+                        gdriveConfig.lastSyncedEntryMap[dd.id] = Number(dd.updatedAt || Date.now());
+                    }
                     gdriveConfig.lastSyncedAt = Date.now();
                     persistGDriveConfig();
                     updateCloudStatusUI();
@@ -4802,11 +4949,23 @@
                             addedCount += await mergeDiariesAndSaveEntries(deltaData.entries);
                         }
                         if (Array.isArray(deltaData.deletedIds) && deltaData.deletedIds.length > 0) {
-                            const delSet = new Set(deltaData.deletedIds);
-                            for (const delId of delSet) {
-                                await deleteDiaryEntryRecord(delId);
+                            const deltaTs = Number(deltaData.updatedAt || 0);
+                            const safeDelSet = new Set();
+                            for (const delId of deltaData.deletedIds) {
+                                const local = diaries.find(d => d.id === delId);
+                                if (!local) continue;
+                                // 로컬에서 더 나중에 수정/복원한 일기는 덮어쓰지 않고 보호
+                                if (deltaTs > 0 && Number(local.updatedAt || 0) > deltaTs) continue;
+                                // 즉시 삭제 대신 30일 보관 휴지통으로 이동
+                                if (!trashItems.some(x => x.id === local.id)) {
+                                    trashItems.push({ ...stripDiaryMeta(local), deletedAt: Date.now() });
+                                }
+                                safeDelSet.add(delId);
                             }
-                            diaries = diaries.filter(d => !delSet.has(d.id));
+                            if (safeDelSet.size > 0) {
+                                await saveTrash();
+                                diaries = diaries.filter(d => !safeDelSet.has(d.id));
+                            }
                         }
                     }
                 }
@@ -4891,7 +5050,7 @@
             const parts = ['[\n'];
             for (let i = 0; i < diaries.length; i++) {
                 const d = diaries[i];
-                const imgs = d.photoCount ? await getDiaryImages(d.id) : [];
+                const imgs = d.photoCount ? await getDiaryImagesStrict(d) : [];
                 const entryObj = { ...stripDiaryMeta(d, imgs), images: imgs };
                 parts.push((i > 0 ? ',\n' : '') + JSON.stringify(entryObj));
             }
@@ -5631,6 +5790,7 @@
             }
             updateFilterMoodStates();
         }
+        const FILTER_MOOD_BTN_CLS = 'w-full flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 rounded-xl border transition text-center ';
         function updateFilterMoodStates() {
             const moodGrid = document.getElementById('filterSheetMoodGrid');
             if (!moodGrid) return;
@@ -5639,12 +5799,12 @@
             const selectedMoods = new Set(filterDraft.moods || []);
             btns.forEach(btn => {
                 const on = selectedMoods.has(btn.getAttribute('data-mood-id'));
-                btn.className = 'flex flex-col items-center gap-1 py-2 px-1 rounded-2xl border transition ' + (on
+                btn.className = FILTER_MOOD_BTN_CLS + (on
                     ? 'bg-amber-50 dark:bg-amber-900/30 border-[#E5A44C] ring-1 ring-[#E5A44C]/40 shadow-sm'
                     : 'bg-white dark:bg-stone-800/70 border-transparent hover:border-stone-200 dark:hover:border-stone-700');
                 const label = btn.querySelector('span');
                 if (label) {
-                    label.className = 'text-[10px] ' + (on
+                    label.className = 'block w-full text-center text-[9.5px] leading-tight ' + (on
                         ? 'text-amber-700 dark:text-amber-300 font-bold'
                         : 'font-medium text-stone-500 dark:text-stone-400');
                 }
@@ -5664,7 +5824,7 @@
             const chips = visible.map(t => {
                 const esc = escapeHtml(t).replace(/'/g, '&#39;');
                 const key = escapeHtml(t.toLowerCase());
-                return `<button type="button" data-tag-key="${key}" onclick="toggleFilterDraftTag('${esc}')" class="flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-medium transition">#${escapeHtml(t)}<span data-tag-check class="hidden text-[11px] leading-none">✓</span></button>`;
+                return `<button type="button" data-tag-key="${key}" onclick="toggleFilterDraftTag('${esc}')" class="px-3 py-1.5 rounded-full border text-xs font-medium transition">#${escapeHtml(t)}</button>`;
             });
             if (allTags.length > limit) {
                 chips.push(`<button type="button" onclick="toggleFilterMoreTags()" class="px-3 py-1.5 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition">${filterShowAllTags ? '접기' : `+ 더보기 (${allTags.length - limit})`}</button>`);
@@ -5680,11 +5840,9 @@
             const selectedSet = new Set((filterDraft.tags || []).map(x => x.toLowerCase()));
             btns.forEach(btn => {
                 const on = selectedSet.has(btn.getAttribute('data-tag-key'));
-                btn.className = 'flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs transition ' + (on
-                    ? 'bg-[#E5A44C] border-[#E5A44C] text-white font-semibold shadow-sm'
-                    : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 font-medium hover:border-amber-300');
-                const check = btn.querySelector('[data-tag-check]');
-                if (check) check.classList.toggle('hidden', !on);
+                btn.className = 'px-3 py-1.5 rounded-full border text-xs font-medium transition ' + (on
+                    ? 'bg-[#E5A44C] border-[#E5A44C] text-white shadow-sm'
+                    : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-amber-300');
             });
         }
         function renderFilterToggles() {
@@ -5707,6 +5865,15 @@
             else updateFilterMoodStates();
             renderFilterTagGrid();
             renderFilterToggles();
+            requestAnimationFrame(() => {
+                const g = document.getElementById('filterSheetMoodGrid');
+                if (!g || !g.clientWidth) return;
+                const first = EMOTIONS.findIndex(e => (filterDraft.moods || []).includes(e.id));
+                const targetPage = first >= 0 ? Math.floor(first / 9) : 0;
+                g.scrollTo({ left: g.clientWidth * targetPage, behavior: 'instant' });
+                g._moodLastPage = -1;
+                g.dispatchEvent(new Event('scroll'));
+            });
         }
 
         // ===== 타임라인 검색 (디바운스 + 검색 문자열 캐시) =====
@@ -5754,7 +5921,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.2.3</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.1</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
