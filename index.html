@@ -222,7 +222,7 @@
             background: rgba(255, 255, 255, 0.38);
             transition: transform 0.14s var(--ease-out), opacity 0.14s var(--ease-out), background-color 0.08s ease;
         }
-        .detail-dot-strip { display: flex; align-items: center; height: 16px; transition: transform .2s var(--ease-out); }
+        .detail-dot-strip { display: flex; align-items: center; height: 16px; will-change: transform; transform: translate3d(0, 0, 0); transition: transform .22s var(--ease-out); }
         .detail-dot-strip .detail-dot { flex: 0 0 6px; margin: 0 5px; padding: 0; }
         #detailCarouselViewport { overscroll-behavior-x: contain; }
         .detail-dot.is-edge-sm {
@@ -545,7 +545,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.5</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.6</button>
                 </div>
             </div>
 
@@ -842,8 +842,14 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.5';
+        const APP_VERSION = 'v1.3.6';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.6',
+                items: [
+                    '하단 점(.detail-dot-strip)에 인스타식 연속 슬라이딩 모션 복구 (DOM 최대 7개 버퍼 윈도우 + GPU translate3d로 렉 없이 이동)'
+                ]
+            },
             {
                 ver: 'v1.3.5',
                 items: [
@@ -873,15 +879,6 @@
                     '친구 수정본 모바일 넘기기 버그 4종 병합 (scroll-snap-stop: always, 사진 트랙 overscroll-behavior-x: contain, 터치 capture: true, getDetailCarouselCenterIdx 기준 스와이프, 250ms 윈도우 정착)',
                     '델타 복원 시 lastSyncedEntryMap 동기화(restoredDeltaMap)로 복원 직후 미백업 개수 정확히 표시',
                     'v1.3.1 임시저장·휴지통 30일 문구 수정분 모두 유지'
-                ]
-            },
-            {
-                ver: 'v1.3.1',
-                items: [
-                    '미백업 N편 개수가 추가분(delta) 백업 후에도 안 줄던 버그 수정 (lastSyncedEntryMap 기록 비교)',
-                    '임시저장 불러오기 시 없는 함수 호출 대신 renderEditorView(true)로 감정·태그·별점 UI 전체 갱신',
-                    '일기 저장 실패 시에도 초안이 삭제되던 finally 버그 수정 (성공 경로로 이동)',
-                    '편집창 단순 닫기 시 초안 보존 및 휴지통 안내 문구 7일 → 30일 전면 통일'
                 ]
             }
         ];
@@ -3527,43 +3524,91 @@
             openLightbox(imgIdx);
         }
 
-        // 최대 5개 DOM 버튼만 유지하는 경량 슬라이딩 점 스트립
+        // 인스타식 연속 슬라이딩 점 스트립 (DOM 최대 7개만 유지해 렉 없이 부드럽게 이동)
         function updateDetailCarouselDots(activeIdx) {
             const dotsEl = document.getElementById('detailCarouselDots');
             if (!dotsEl) return;
             const total = detailCarouselIds.length;
             if (total <= 1) { dotsEl.innerHTML = ''; return; }
             const shown = Math.min(5, total);
+            const useSlide = total > shown;
+            const btnCount = useSlide ? shown + 2 : shown; // 좌/우 버퍼 1개씩(총 7개)으로 연속 슬라이드
+            const seqStr = String(detailCarouselRenderSeq);
+
             let strip = dotsEl.querySelector('.detail-dot-strip');
-            if (!strip || strip.children.length !== shown) {
+            const isNew = !strip || strip.children.length !== btnCount || strip.dataset.seq !== seqStr;
+            if (isNew) {
                 dotsEl.innerHTML = `<div style="width:${shown * 16}px;height:16px;overflow:hidden"><div class="detail-dot-strip"></div></div>`;
                 strip = dotsEl.querySelector('.detail-dot-strip');
-                for (let k = 0; k < shown; k++) {
+                strip.dataset.seq = seqStr;
+                for (let k = 0; k < btnCount; k++) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'detail-dot';
                     btn.addEventListener('click', (ev) => {
                         ev.stopPropagation();
                         const target = Number(btn.dataset.targetIdx);
-                        if (!Number.isNaN(target)) scrollDetailCarouselTo(target, 'smooth');
+                        if (!Number.isNaN(target) && target >= 0 && target < detailCarouselIds.length) {
+                            scrollDetailCarouselTo(target, 'smooth');
+                        }
                     });
                     strip.appendChild(btn);
                 }
             }
-            let start = Number(strip.dataset.start);
-            if (Number.isNaN(start)) start = activeIdx - 2;
+
+            if (!useSlide) {
+                strip.style.transition = 'none';
+                strip.style.transform = 'translate3d(0,0,0)';
+                [...strip.children].forEach((btn, k) => {
+                    btn.dataset.targetIdx = String(k);
+                    btn.setAttribute('aria-label', `${k + 1}번째 일기`);
+                    btn.classList.toggle('is-active', k === activeIdx);
+                    btn.classList.toggle('is-edge-sm', false);
+                    btn.classList.toggle('is-off', false);
+                });
+                return;
+            }
+
+            const prevStart = isNew ? NaN : Number(strip.dataset.start);
+            let start = Number.isNaN(prevStart) ? (activeIdx - 2) : prevStart;
             if (activeIdx > start + shown - 2) start = activeIdx - shown + 2;
             if (activeIdx < start + 1) start = activeIdx - 1;
             start = Math.max(0, Math.min(total - shown, start));
             strip.dataset.start = String(start);
-            [...strip.children].forEach((btn, k) => {
-                const realIdx = start + k;
-                const edge = (k === 0 && start > 0) || (k === shown - 1 && start + shown < total);
-                btn.dataset.targetIdx = String(realIdx);
-                btn.setAttribute('aria-label', `${realIdx + 1}번째 일기`);
-                btn.classList.toggle('is-active', realIdx === activeIdx);
-                btn.classList.toggle('is-off', false);
-                btn.classList.toggle('is-edge-sm', edge && realIdx !== activeIdx);
+
+            const applyDotStates = () => {
+                [...strip.children].forEach((btn, k) => {
+                    const realIdx = start + k - 1; // k=0 왼쪽 버퍼, k=1..5 표시 창, k=6 오른쪽 버퍼
+                    const inBounds = realIdx >= 0 && realIdx < total;
+                    const isLeftEdge = k === 1 && start > 0;
+                    const isRightEdge = k === shown && start + shown < total;
+                    const isBuffer = k === 0 || k === btnCount - 1;
+                    btn.dataset.targetIdx = inBounds ? String(realIdx) : '';
+                    btn.setAttribute('aria-label', inBounds ? `${realIdx + 1}번째 일기` : '');
+                    btn.classList.toggle('is-off', !inBounds);
+                    btn.classList.toggle('is-active', inBounds && realIdx === activeIdx);
+                    btn.classList.toggle('is-edge-sm', inBounds && realIdx !== activeIdx && (isLeftEdge || isRightEdge || isBuffer));
+                });
+            };
+
+            const delta = (!isNew && !Number.isNaN(prevStart)) ? (start - prevStart) : 0;
+            if (delta === 0) {
+                applyDotStates();
+                strip.style.transition = 'none';
+                strip.style.transform = 'translate3d(-16px,0,0)';
+                return;
+            }
+
+            // 1칸/여러 칸 이동 시 반대 방향으로 즉시 보정 후 -16px로 부드럽게 슬라이드
+            const clampedDelta = Math.max(-1, Math.min(1, delta));
+            strip.style.transition = 'none';
+            strip.style.transform = `translate3d(${-16 + clampedDelta * 16}px,0,0)`;
+            applyDotStates();
+            void strip.offsetWidth;
+            requestAnimationFrame(() => {
+                if (!strip.isConnected) return;
+                strip.style.transition = 'transform .22s var(--ease-out)';
+                strip.style.transform = 'translate3d(-16px,0,0)';
             });
         }
 
@@ -5992,7 +6037,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.5</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.6</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
