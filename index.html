@@ -819,8 +819,14 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.2';
+        const APP_VERSION = 'v1.3.3';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.3',
+                items: [
+                    '태그 여러 개 선택 시 AND가 아닌 OR 조건으로 검색하도록 수정'
+                ]
+            },
             {
                 ver: 'v1.3.2',
                 items: [
@@ -5918,8 +5924,20 @@
 
         // ===== 오프라인 지원 (Service Worker) =====
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (window.__haemaSwReloading) return;
+                window.__haemaSwReloading = true;
+                window.location.reload();
+            });
+            window.addEventListener('load', async () => {
+                try {
+                    const registration = await navigator.serviceWorker.register('./sw.js', {
+                        updateViaCache: 'none'
+                    });
+                    await registration.update();
+                } catch (error) {
+                    console.warn('Service worker update check failed:', error);
+                }
             });
         }
     </script>
