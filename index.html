@@ -186,21 +186,35 @@
         #detailModal:not(.hidden) > #detailCarouselViewport, #monthPickerModal:not(.hidden) > div, #deleteModal:not(.hidden) > div { animation: sheetIn .16s var(--ease-out) both; }
         #lightboxModal:not(.hidden) > #lightboxTrack { animation: sheetIn .16s var(--ease-out) both; }
         #monthPickerModal > div { border-radius: 28px; }
+        #detailCarouselTrack {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+        }
+        .detail-carousel-slot {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 86%;
+            contain: layout style paint;
+            backface-visibility: hidden;
+            will-change: transform;
+        }
         .detail-carousel-card {
             border-radius: 28px;
-            transition: transform 0.08s var(--ease-out), opacity 0.08s var(--ease-out);
-        }
-        .detail-carousel-card { scroll-snap-stop: always; }
-        #detailCarouselViewport [data-photo-track] { overscroll-behavior-x: contain; }
-        .detail-carousel-card.is-side {
-            transform: scale(0.96);
-            opacity: 0.78;
-            cursor: pointer;
-        }
-        .detail-carousel-card.is-active {
-            transform: scale(1);
             opacity: 1;
+            contain: layout style paint;
+            backface-visibility: hidden;
+            background-color: #FAF8F5;
         }
+        html.dark .detail-carousel-card { background-color: #22201D; }
+        .detail-carousel-card.is-side { cursor: pointer; }
+        .detail-carousel-card.is-active { opacity: 1; }
+        #detailCarouselViewport [data-photo-track] { overscroll-behavior-x: contain; }
         .detail-dot {
             width: 6px;
             height: 6px;
@@ -531,7 +545,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.4</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.5</button>
                 </div>
             </div>
 
@@ -722,8 +736,13 @@
         <!-- ===================================================================
              모달: 일기 상세 보기 (좌우 카드 캐러셀)
              =================================================================== -->
-        <div id="detailModal" onclick="if(event.target===this) closeDetailModal()" class="absolute inset-0 z-40 hidden bg-black/55 backdrop-blur-xs flex flex-col items-center justify-center overflow-hidden">
-            <div id="detailCarouselViewport" onclick="if(event.target===this) closeDetailModal()" class="w-full h-[80%] max-h-[680px] flex items-center overflow-x-auto snap-x snap-mandatory no-sb px-[9%] gap-2.5" style="touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overflow-anchor: none;">
+        <div id="detailModal" onclick="if(event.target===this) closeDetailModal()" class="absolute inset-0 z-40 hidden bg-black/75 flex flex-col items-center justify-center overflow-hidden">
+            <div id="detailCarouselViewport" onclick="if(event.target===this) closeDetailModal()" class="relative w-full h-[80%] max-h-[680px] overflow-hidden" style="touch-action: pan-y; overscroll-behavior-x: contain; overflow-anchor: none;">
+                <div id="detailCarouselTrack">
+                    <div class="detail-carousel-slot" data-slot="0"></div>
+                    <div class="detail-carousel-slot" data-slot="1"></div>
+                    <div class="detail-carousel-slot" data-slot="2"></div>
+                </div>
             </div>
             <div id="detailCarouselDots" class="mt-3.5 h-4 flex items-center justify-center gap-2 shrink-0"></div>
         </div>
@@ -823,8 +842,17 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.4';
+        const APP_VERSION = 'v1.3.5';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.5',
+                items: [
+                    '상세 카드 캐러셀을 3장 고정(이전/현재/다음) GPU translate3d 리사이클 구조로 전면 재작성 (660장 동시 렌더 제거)',
+                    '상세 모달 배경 blur 및 카드 opacity 전환 제거 → 빠른 스와이프 시 불투명·어두운 상태 고착 및 합성 렉 근본 해결',
+                    '스와이프 중 IndexedDB 조회·이미지 디코딩·점 갱신 동결, 정착 직후에만 프리로드 및 메모리 회수(revokeObjectURL)',
+                    '하단 점(.detail-dot-strip)을 최대 5개 버튼으로 경량화하고 버전 3곳(v1.3.5) 동기화'
+                ]
+            },
             {
                 ver: 'v1.3.4',
                 items: [
@@ -854,16 +882,6 @@
                     '임시저장 불러오기 시 없는 함수 호출 대신 renderEditorView(true)로 감정·태그·별점 UI 전체 갱신',
                     '일기 저장 실패 시에도 초안이 삭제되던 finally 버그 수정 (성공 경로로 이동)',
                     '편집창 단순 닫기 시 초안 보존 및 휴지통 안내 문구 7일 → 30일 전면 통일'
-                ]
-            },
-            {
-                ver: 'v1.3.0',
-                items: [
-                    '작성 중 자동 임시저장 추가 (앱이 꺼져도 재오픈 시 이어쓰기 확인)',
-                    '홈 상단 Drive 칩에 미백업 일기 개수 표시 (미백업 N편)',
-                    '백업 시 사진 읽기 실패하면 빈 목록으로 덮어쓰지 않고 중단·안내',
-                    '복원 시 삭제 기록은 즉시 삭제 대신 휴지통 이동 및 더 최신 로컬 일기 보호',
-                    '휴지통 보관 기간 7일 → 30일 연장'
                 ]
             }
         ];
@@ -3250,13 +3268,24 @@
             }
         }
 
-        // 8. 상세 보기 (좌우 카드 캐러셀 · 전체 카드 렌더 + 활성 ±2장 이미지 지연 로드) & 삭제
+        // 8. 상세 보기 (3장 고정 GPU translate3d 리사이클 캐러셀 · 블러/불투명 전환 제거) & 삭제
 
         let detailCarouselIds = [];
         let detailCarouselIndex = 0;
         let detailCarouselScrollBound = false;
         let detailCarouselScrollTimer = null;
         let detailCarouselRenderSeq = 0;
+        const dc = {
+            slots: [],
+            offsetPx: 0,
+            animDelta: 0,
+            animTimer: 0,
+            dragRaf: 0,
+            step: 340,
+            cardW: 328,
+            gap: 12,
+            byId: null
+        };
 
         function buildDetailCarouselIds(targetId) {
             let list = [];
@@ -3283,7 +3312,7 @@
             const escId = escapeHtml(d.id).replace(/'/g, '&#39;');
             return `
                 <article data-detail-idx="${idx}" data-detail-id="${escapeHtml(d.id)}" onclick="onDetailCardClick(event, ${idx})"
-                    class="detail-carousel-card shrink-0 w-full h-full max-h-full snap-center bg-[#FAF8F5] dark:bg-[#22201D] shadow-2xl border border-stone-200/80 dark:border-stone-800 overflow-hidden flex flex-col">
+                    class="detail-carousel-card w-full h-full max-h-full shadow-2xl border border-stone-200/80 dark:border-stone-800 overflow-hidden flex flex-col">
                     <div class="px-5 pt-4 pb-2 flex items-center justify-between shrink-0">
                         <button type="button" onclick="event.stopPropagation(); closeDetailModal()" class="p-2 -ml-2 rounded-xl text-stone-500 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -3298,7 +3327,7 @@
                             </button>
                         </div>
                     </div>
-                    <div class="px-6 pb-6 pt-1 overflow-y-auto flex-1 overscroll-y-contain">
+                    <div class="px-6 pb-6 pt-1 overflow-y-auto no-sb flex-1 overscroll-y-contain">
                         <div class="flex justify-center mb-2.5">${getEmotionSvg(d.mood, 56)}</div>
                         <div class="text-center mb-5">
                             <div class="text-base font-bold text-stone-800 dark:text-stone-100">${info.full}</div>
@@ -3306,47 +3335,115 @@
                         </div>
                         <div class="diary-font-apply diary-content text-stone-700 dark:text-stone-300 leading-relaxed mb-4">${escapeHtml(d.content)}</div>
                         ${dTags.length > 0 ? `<div class="flex flex-wrap gap-1.5 mb-4">${dTags.map(t => `<button type="button" onclick="event.stopPropagation(); jumpToTagFromDetail('${escapeHtml(t).replace(/'/g, '&#39;')}')" class="px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[11px] font-medium hover:opacity-85 transition">#${escapeHtml(t)}</button>`).join('')}</div>` : ''}
-                        ${photoCount > 0 ? `<div data-detail-imgs="${escapeHtml(d.id)}" data-photo-count-val="${photoCount}" class="relative w-full ${ratioClass} rounded-xl bg-stone-200/50 dark:bg-stone-800/60 overflow-hidden"></div>` : ''}
+                        ${photoCount > 0 ? `<div data-detail-imgs="${escapeHtml(d.id)}" data-photo-count-val="${photoCount}" class="relative w-full ${ratioClass} rounded-xl bg-stone-200/70 dark:bg-stone-800 overflow-hidden"></div>` : ''}
                     </div>
                 </article>
             `;
         }
 
-        function releaseDetailCardMedia(card) {
-            if (!card) return;
-            const imgsEl = card.querySelector('[data-detail-imgs]');
+        function releaseDetailCardMedia(container) {
+            if (!container) return;
+            const imgsEl = container.querySelector('[data-detail-imgs]');
             if (!imgsEl) return;
-            imgsEl.querySelectorAll('img').forEach(img => {
-                releaseTimelineImgUrl(img);
-            });
+            imgsEl.querySelectorAll('img').forEach(img => releaseTimelineImgUrl(img));
             if (imgsEl.dataset.loaded && imgsEl.dataset.loaded !== '0') {
                 imgsEl.innerHTML = '';
                 imgsEl.dataset.loaded = '0';
                 const photoCount = Number(imgsEl.dataset.photoCountVal || 0);
                 const id = imgsEl.dataset.detailImgs;
-                const d = diaries.find(x => x.id === id);
+                const d = (dc.byId && dc.byId.get(id)) || diaries.find(x => x.id === id);
                 const ratioClass = (d && d.photoRatio === '4:3') ? 'aspect-[4/3]' : 'aspect-square';
                 if (photoCount > 0) {
-                    imgsEl.className = `relative w-full ${ratioClass} rounded-xl bg-stone-200/50 dark:bg-stone-800/60 overflow-hidden`;
+                    imgsEl.className = `relative w-full ${ratioClass} rounded-xl bg-stone-200/70 dark:bg-stone-800 overflow-hidden`;
                 }
             }
         }
 
         function releaseAllDetailMedia() {
+            clearTimeout(dc.animTimer);
+            dc.animTimer = 0;
+            cancelAnimationFrame(dc.dragRaf);
+            dc.dragRaf = 0;
+            clearTimeout(detailCarouselScrollTimer);
+            detailCarouselScrollTimer = null;
+            detailCarouselRenderSeq++;
+            const track = document.getElementById('detailCarouselTrack');
+            if (track) {
+                track.style.transition = 'none';
+                track.style.transform = 'translate3d(0,0,0)';
+                track.querySelectorAll('.detail-carousel-slot').forEach(slot => {
+                    releaseDetailCardMedia(slot);
+                    slot.innerHTML = '';
+                    slot.dataset.idx = '';
+                    slot.dataset.id = '';
+                });
+            }
+            dc.animDelta = 0;
+            dc.offsetPx = 0;
+            dc.byId = null;
+        }
+
+        function measureDetailCarousel() {
             const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
-            vp.querySelectorAll('.detail-carousel-card').forEach(releaseDetailCardMedia);
+            const vpW = (vp && vp.clientWidth) ? vp.clientWidth : Math.min(window.innerWidth || 390, 390);
+            dc.cardW = Math.round(vpW * 0.86);
+            dc.gap = 12;
+            dc.step = dc.cardW + dc.gap;
+            return dc.step;
+        }
+
+        function positionDetailSlots() {
+            if (!dc.slots.length) return;
+            measureDetailCarousel();
+            const offsets = [-dc.step, 0, dc.step];
+            dc.slots.forEach((slot, i) => {
+                slot.style.width = `${dc.cardW}px`;
+                slot.style.marginLeft = `${-Math.round(dc.cardW / 2)}px`;
+                slot.style.transform = `translate3d(${offsets[i]}px,0,0)`;
+                const card = slot.querySelector('.detail-carousel-card');
+                if (card) {
+                    const isActive = i === 1;
+                    card.classList.toggle('is-active', isActive);
+                    card.classList.toggle('is-side', !isActive);
+                }
+            });
+        }
+
+        function fillDetailSlot(slot, idx) {
+            if (!slot) return;
+            releaseDetailCardMedia(slot);
+            if (idx < 0 || idx >= detailCarouselIds.length) {
+                slot.innerHTML = '';
+                slot.dataset.idx = '';
+                slot.dataset.id = '';
+                slot.style.visibility = 'hidden';
+                return;
+            }
+            const id = detailCarouselIds[idx];
+            const d = (dc.byId && dc.byId.get(id)) || diaries.find(x => x.id === id);
+            if (!d) {
+                slot.innerHTML = '';
+                slot.dataset.idx = '';
+                slot.dataset.id = '';
+                slot.style.visibility = 'hidden';
+                return;
+            }
+            slot.style.visibility = 'visible';
+            slot.dataset.idx = String(idx);
+            slot.dataset.id = id;
+            slot.innerHTML = detailCardHtml(d, idx);
         }
 
         function hydrateDetailCardImages(id, seq, mode = 'thumb') {
-            const d = diaries.find(x => x.id === id);
+            if (!id) return;
+            const d = (dc.byId && dc.byId.get(id)) || diaries.find(x => x.id === id);
             if (!d) return;
-            const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
-            const imgsEl = vp.querySelector(`[data-detail-imgs="${CSS.escape ? CSS.escape(id) : id}"]`);
-            if (!imgsEl) return;
             const photoCount = getDiaryPhotoCount(d);
             if (photoCount <= 0) return;
+            const slot = dc.slots.find(s => s.dataset.id === id);
+            if (!slot) return;
+            const imgsEl = slot.querySelector(`[data-detail-imgs="${CSS.escape ? CSS.escape(id) : id}"]`);
+            if (!imgsEl) return;
 
             const currentState = imgsEl.dataset.loaded || '0';
             if (currentState === 'full' || currentState === 'loading-full') return;
@@ -3355,12 +3452,11 @@
             const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
             const escId = escapeHtml(d.id).replace(/'/g, '&#39;');
 
-            // 기존 전체 일기(타임라인) 썸네일 캐시 재사용 (추가 파일 생성 없음)
             if (mode === 'thumb' || photoCount === 1) {
                 if (currentState === 'thumb' || currentState === 'loading-thumb') return;
                 imgsEl.dataset.loaded = 'loading-thumb';
                 loadOrBuildTimelineThumb(d).then((res) => {
-                    if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected) {
+                    if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected || slot.dataset.id !== id) {
                         if (res && res.isObjectUrl && res.src) {
                             try { URL.revokeObjectURL(res.src); } catch (e) {}
                         }
@@ -3378,8 +3474,8 @@
                     }
                     imgsEl.dataset.loaded = 'thumb';
                     imgsEl.className = 'relative';
-                    imgsEl.innerHTML = `<img onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', 0)" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">` +
-                        (photoCount > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${photoCount}</div>` : '');
+                    imgsEl.innerHTML = `<img decoding="async" onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', 0)" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">` +
+                        (photoCount > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-medium pointer-events-none">1 / ${photoCount}</div>` : '');
                     const img = imgsEl.querySelector('img');
                     if (img) applyTimelineImgResult(img, res);
                 });
@@ -3389,7 +3485,7 @@
             // 활성 카드가 2장 이상이면 사진 슬라이더 로드
             imgsEl.dataset.loaded = 'loading-full';
             getDiaryImages(d.id).then((imgs) => {
-                if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected) return;
+                if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected || slot.dataset.id !== id) return;
                 if (!imgs || !imgs.length) {
                     imgsEl.remove();
                     return;
@@ -3398,9 +3494,9 @@
                 imgsEl.dataset.loaded = 'full';
                 const n = imgs.length;
                 imgsEl.className = 'relative';
-                imgsEl.innerHTML = `<div data-photo-track="1" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()" class="flex gap-2 overflow-x-auto snap-x snap-mandatory no-sb rounded-xl">${
-                    imgs.map((src, i) => `<img ${i < 2 ? `src="${src}"` : `data-i="${i}"`} onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', ${i})" class="shrink-0 w-full snap-center ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">`).join('')
-                }</div>` + (n > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium pointer-events-none">1 / ${n}</div>` : '');
+                imgsEl.innerHTML = `<div data-photo-track="1" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()" ontouchend="event.stopPropagation()" class="flex gap-2 overflow-x-auto snap-x snap-mandatory no-sb rounded-xl">${
+                    imgs.map((src, i) => `<img decoding="async" ${i < 2 ? `src="${src}"` : `data-i="${i}"`} onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', ${i})" class="shrink-0 w-full snap-center ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">`).join('')
+                }</div>` + (n > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-medium pointer-events-none">1 / ${n}</div>` : '');
                 const track = imgsEl.querySelector('[data-photo-track]');
                 if (track && n > 1) {
                     track.addEventListener('scroll', () => {
@@ -3413,6 +3509,17 @@
             });
         }
 
+        function hydrateActiveDetailWindow() {
+            const activeId = detailCarouselIds[detailCarouselIndex];
+            if (!activeId) return;
+            const top = getTopNav();
+            if (top && top.modal === 'detail') top.diaryId = activeId;
+            const seq = detailCarouselRenderSeq;
+            hydrateDetailCardImages(activeId, seq, 'full');
+            if (detailCarouselIndex - 1 >= 0) hydrateDetailCardImages(detailCarouselIds[detailCarouselIndex - 1], seq, 'thumb');
+            if (detailCarouselIndex + 1 < detailCarouselIds.length) hydrateDetailCardImages(detailCarouselIds[detailCarouselIndex + 1], seq, 'thumb');
+        }
+
         async function openDetailCardLightbox(id, imgIdx) {
             const imgs = await getDiaryImages(id);
             if (!imgs || !imgs.length) return;
@@ -3420,6 +3527,7 @@
             openLightbox(imgIdx);
         }
 
+        // 최대 5개 DOM 버튼만 유지하는 경량 슬라이딩 점 스트립
         function updateDetailCarouselDots(activeIdx) {
             const dotsEl = document.getElementById('detailCarouselDots');
             if (!dotsEl) return;
@@ -3427,81 +3535,119 @@
             if (total <= 1) { dotsEl.innerHTML = ''; return; }
             const shown = Math.min(5, total);
             let strip = dotsEl.querySelector('.detail-dot-strip');
-            const isNew = !strip || strip.children.length !== total || strip.dataset.seq !== String(detailCarouselRenderSeq);
-            if (isNew) {
+            if (!strip || strip.children.length !== shown) {
                 dotsEl.innerHTML = `<div style="width:${shown * 16}px;height:16px;overflow:hidden"><div class="detail-dot-strip"></div></div>`;
                 strip = dotsEl.querySelector('.detail-dot-strip');
-                strip.dataset.seq = String(detailCarouselRenderSeq);
-                for (let i = 0; i < total; i++) {
+                for (let k = 0; k < shown; k++) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'detail-dot';
-                    btn.setAttribute('aria-label', `${i + 1}번째 일기`);
-                    btn.addEventListener('click', () => scrollDetailCarouselTo(i, 'smooth'));
+                    btn.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        const target = Number(btn.dataset.targetIdx);
+                        if (!Number.isNaN(target)) scrollDetailCarouselTo(target, 'smooth');
+                    });
                     strip.appendChild(btn);
                 }
             }
-            let start = isNew ? activeIdx - 2 : Number(strip.dataset.start);
+            let start = Number(strip.dataset.start);
+            if (Number.isNaN(start)) start = activeIdx - 2;
             if (activeIdx > start + shown - 2) start = activeIdx - shown + 2;
             if (activeIdx < start + 1) start = activeIdx - 1;
             start = Math.max(0, Math.min(total - shown, start));
             strip.dataset.start = String(start);
-            strip.style.transform = `translateX(${-start * 16}px)`;
-            [...strip.children].forEach((btn, i) => {
-                const off = i < start || i >= start + shown;
-                const edge = (i === start && start > 0) || (i === start + shown - 1 && start + shown < total);
-                btn.classList.toggle('is-active', i === activeIdx);
-                btn.classList.toggle('is-off', off);
-                btn.classList.toggle('is-edge-sm', !off && edge && i !== activeIdx);
+            [...strip.children].forEach((btn, k) => {
+                const realIdx = start + k;
+                const edge = (k === 0 && start > 0) || (k === shown - 1 && start + shown < total);
+                btn.dataset.targetIdx = String(realIdx);
+                btn.setAttribute('aria-label', `${realIdx + 1}번째 일기`);
+                btn.classList.toggle('is-active', realIdx === activeIdx);
+                btn.classList.toggle('is-off', false);
+                btn.classList.toggle('is-edge-sm', edge && realIdx !== activeIdx);
             });
+        }
+
+        function shiftDetailSlots(delta) {
+            if (!delta || !dc.slots.length) return;
+            const nextIdx = detailCarouselIndex + delta;
+            if (nextIdx < 0 || nextIdx >= detailCarouselIds.length) return;
+            detailCarouselIndex = nextIdx;
+            if (delta === 1) {
+                const moved = dc.slots.shift();
+                dc.slots.push(moved);
+                fillDetailSlot(moved, detailCarouselIndex + 1);
+            } else if (delta === -1) {
+                const moved = dc.slots.pop();
+                dc.slots.unshift(moved);
+                fillDetailSlot(moved, detailCarouselIndex - 1);
+            }
+            positionDetailSlots();
+            updateDetailCarouselDots(detailCarouselIndex);
+            hydrateActiveDetailWindow();
+        }
+
+        function finishDetailSnap() {
+            clearTimeout(dc.animTimer);
+            dc.animTimer = 0;
+            const track = document.getElementById('detailCarouselTrack');
+            if (track) {
+                track.style.transition = 'none';
+                track.style.transform = 'translate3d(0,0,0)';
+            }
+            const delta = dc.animDelta;
+            dc.animDelta = 0;
+            dc.offsetPx = 0;
+            if (delta !== 0) shiftDetailSlots(delta);
+        }
+
+        function snapDetailTo(delta, dur = 210) {
+            const track = document.getElementById('detailCarouselTrack');
+            if (!track) return;
+            if (detailCarouselIndex + delta < 0 || detailCarouselIndex + delta >= detailCarouselIds.length) {
+                delta = 0;
+            }
+            clearTimeout(dc.animTimer);
+            measureDetailCarousel();
+            const targetPx = -delta * dc.step;
+            dc.animDelta = delta;
+            if (Math.abs(targetPx - dc.offsetPx) < 1) {
+                finishDetailSnap();
+                return;
+            }
+            track.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+            requestAnimationFrame(() => {
+                track.style.transform = `translate3d(${targetPx}px,0,0)`;
+            });
+            dc.animTimer = setTimeout(finishDetailSnap, dur + 45);
         }
 
         function renderDetailCards() {
-            const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
-            releaseAllDetailMedia();
-            const byId = new Map(diaries.map(x => [x.id, x]));
-            vp.innerHTML = detailCarouselIds.map((id, i) => byId.has(id) ? detailCardHtml(byId.get(id), i) : '').join('');
-        }
-
-        function updateDetailCarouselActiveState(activeIdx) {
-            const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
-            detailCarouselIndex = activeIdx;
-            const cards = vp.querySelectorAll('.detail-carousel-card');
-            cards.forEach((c) => {
-                const ci = Number(c.dataset.detailIdx);
-                const isActive = ci === activeIdx;
-                c.classList.toggle('is-active', isActive);
-                c.classList.toggle('is-side', !isActive);
-                // 활성+양옆만 유지하고 멀어진 카드 이미지는 즉시 해제
-                if (Math.abs(ci - activeIdx) > 2) {
-                    releaseDetailCardMedia(c);
-                }
-            });
-            updateDetailCarouselDots(activeIdx);
-            const activeId = detailCarouselIds[activeIdx];
-            if (activeId) {
-                const top = getTopNav();
-                if (top && top.modal === 'detail') top.diaryId = activeId;
-                const seq = detailCarouselRenderSeq;
-                hydrateDetailCardImages(activeId, seq, 'full');
-                [activeIdx - 1, activeIdx + 1].forEach(i => {
-                    if (i >= 0 && i < detailCarouselIds.length) {
-                        hydrateDetailCardImages(detailCarouselIds[i], seq, 'thumb');
-                    }
-                });
-            }
+            const track = document.getElementById('detailCarouselTrack');
+            if (!track) return;
+            dc.slots = [...track.querySelectorAll('.detail-carousel-slot')];
+            dc.byId = new Map(diaries.map(x => [x.id, x]));
+            fillDetailSlot(dc.slots[0], detailCarouselIndex - 1);
+            fillDetailSlot(dc.slots[1], detailCarouselIndex);
+            fillDetailSlot(dc.slots[2], detailCarouselIndex + 1);
+            track.style.transition = 'none';
+            track.style.transform = 'translate3d(0,0,0)';
+            dc.offsetPx = 0;
+            dc.animDelta = 0;
+            positionDetailSlots();
         }
 
         function scrollDetailCarouselTo(idx, behavior = 'instant') {
-            const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
-            const card = vp.querySelector(`.detail-carousel-card[data-detail-idx="${idx}"]`);
-            if (!card) return;
-            const targetLeft = card.offsetLeft - (vp.clientWidth - card.offsetWidth) / 2;
-            vp.scrollTo({ left: Math.max(0, targetLeft), behavior });
-            updateDetailCarouselActiveState(idx);
+            if (idx < 0 || idx >= detailCarouselIds.length) return;
+            if (dc.animDelta !== 0) finishDetailSnap();
+            if (idx === detailCarouselIndex) return;
+            if (behavior === 'smooth' && Math.abs(idx - detailCarouselIndex) === 1) {
+                snapDetailTo(idx - detailCarouselIndex, 220);
+                return;
+            }
+            detailCarouselIndex = idx;
+            renderDetailCards();
+            updateDetailCarouselDots(detailCarouselIndex);
+            hydrateActiveDetailWindow();
         }
 
         function onDetailCardClick(event, idx) {
@@ -3511,60 +3657,135 @@
             }
         }
 
-        function getDetailCarouselCenterIdx(vp) {
-            const cards = vp.querySelectorAll('.detail-carousel-card');
-            if (!cards.length) return detailCarouselIndex;
-            const center = vp.scrollLeft + vp.clientWidth / 2;
-            const first = cards[0];
-            const step = (cards.length > 1 ? cards[1].offsetLeft - first.offsetLeft : first.offsetWidth) || 1;
-            const firstIdx = Number(first.dataset.detailIdx);
-            const rel = Math.round((center - first.offsetLeft - first.offsetWidth / 2) / step);
-            return Math.max(firstIdx, Math.min(firstIdx + cards.length - 1, firstIdx + rel));
-        }
-
-        function setDetailCarouselVisualActive(activeIdx) {
-            const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
-            vp.querySelectorAll('.detail-carousel-card').forEach((c) => {
-                const isActive = Number(c.dataset.detailIdx) === activeIdx;
-                c.classList.toggle('is-active', isActive);
-                c.classList.toggle('is-side', !isActive);
-            });
-            updateDetailCarouselDots(activeIdx);
-        }
-
         function bindDetailCarouselScroll() {
             if (detailCarouselScrollBound) return;
             const vp = document.getElementById('detailCarouselViewport');
-            if (!vp) return;
+            const track = document.getElementById('detailCarouselTrack');
+            if (!vp || !track) return;
             detailCarouselScrollBound = true;
-            let visualRaf = 0;
-            let lastVisualIdx = -1;
-            vp.addEventListener('scroll', () => {
-                // 스크롤 중 중앙을 넘는 즉시 밝기·크기·하단 점을 실시간 반영 (멈출 때까지 기다리지 않음)
-                if (!visualRaf) {
-                    visualRaf = requestAnimationFrame(() => {
-                        visualRaf = 0;
-                        const liveIdx = getDetailCarouselCenterIdx(vp);
-                        if (liveIdx !== lastVisualIdx) {
-                            lastVisualIdx = liveIdx;
-                            setDetailCarouselVisualActive(liveIdx);
+
+            track.addEventListener('transitionend', e => {
+                if (e.target === track && e.propertyName === 'transform' && dc.animTimer) {
+                    finishDetailSnap();
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                if (!isHidden('detailModal') && dc.slots.length) {
+                    positionDetailSlots();
+                }
+            });
+
+            let startX = 0, startY = 0, startOffset = 0, tracking = false, axis = null, lastX = 0, lastT = 0, v = 0;
+
+            function onStart(px, py, target) {
+                if (target && target.closest && target.closest('[data-photo-track]')) return;
+                cancelAnimationFrame(dc.dragRaf);
+                dc.dragRaf = 0;
+                clearTimeout(dc.animTimer);
+                dc.animTimer = 0;
+
+                measureDetailCarousel();
+                let curPx = 0;
+                if (dc.animDelta !== 0) {
+                    try {
+                        const m = new DOMMatrix(getComputedStyle(track).transform);
+                        curPx = m.m41 || 0;
+                    } catch (e) { curPx = 0; }
+                    track.style.transition = 'none';
+                    dc.animDelta = 0;
+                    if (Math.abs(curPx) >= dc.step * 0.5) {
+                        const commitDelta = curPx < 0 ? 1 : -1;
+                        if (detailCarouselIndex + commitDelta >= 0 && detailCarouselIndex + commitDelta < detailCarouselIds.length) {
+                            shiftDetailSlots(commitDelta);
+                            curPx += commitDelta * dc.step;
                         }
+                    }
+                    track.style.transform = `translate3d(${curPx}px,0,0)`;
+                }
+
+                startOffset = curPx;
+                dc.offsetPx = curPx;
+                startX = px; startY = py;
+                lastX = px; lastT = performance.now();
+                v = 0;
+                tracking = true;
+                axis = null;
+            }
+
+            function onMove(px, py, ev) {
+                if (!tracking) return;
+                const dx = px - startX, dy = py - startY;
+                if (!axis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+                    axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+                }
+                if (axis !== 'x') return;
+                if (ev && ev.cancelable) ev.preventDefault();
+
+                const now = performance.now();
+                const dt = now - lastT;
+                if (dt > 0) {
+                    v = 0.65 * v + 0.35 * ((px - lastX) / dt);
+                }
+                lastX = px; lastT = now;
+
+                let raw = startOffset + dx;
+                const atStart = detailCarouselIndex === 0 && raw > 0;
+                const atEnd = detailCarouselIndex === detailCarouselIds.length - 1 && raw < 0;
+                if (atStart || atEnd) raw *= 0.25;
+                dc.offsetPx = Math.max(-dc.step, Math.min(dc.step, raw));
+
+                if (!dc.dragRaf) {
+                    dc.dragRaf = requestAnimationFrame(() => {
+                        dc.dragRaf = 0;
+                        track.style.transform = `translate3d(${dc.offsetPx}px,0,0)`;
                     });
                 }
-                // 이미지 로딩·메모리 해제만 스크롤 정착 직후 실행
-                clearTimeout(detailCarouselScrollTimer);
-                detailCarouselScrollTimer = setTimeout(() => {
-                    const bestIdx = getDetailCarouselCenterIdx(vp);
-                    lastVisualIdx = bestIdx;
-                    if (bestIdx !== detailCarouselIndex) {
-                        updateDetailCarouselActiveState(bestIdx);
-                    } else {
-                        setDetailCarouselVisualActive(bestIdx);
-                    }
-                }, 40);
-            }, { passive: true });
             }
+
+            function onEnd() {
+                if (!tracking) return;
+                tracking = false;
+                if (axis !== 'x') { axis = null; return; }
+                axis = null;
+                cancelAnimationFrame(dc.dragRaf);
+                dc.dragRaf = 0;
+
+                if (performance.now() - lastT > 80) v = 0;
+                let delta = 0;
+                if (Math.abs(v) >= 0.3) {
+                    delta = v > 0 ? -1 : 1;
+                } else if (dc.offsetPx > dc.step * 0.25) {
+                    delta = -1;
+                } else if (dc.offsetPx < -dc.step * 0.25) {
+                    delta = 1;
+                }
+                if (detailCarouselIndex + delta < 0 || detailCarouselIndex + delta >= detailCarouselIds.length) {
+                    delta = 0;
+                }
+
+                const dist = Math.abs(-delta * dc.step - dc.offsetPx);
+                const speed = Math.max(1.2, Math.abs(v));
+                const dur = delta === 0
+                    ? Math.max(140, Math.min(220, Math.round(dist * 0.8)))
+                    : Math.max(140, Math.min(240, Math.round(dist / speed * 0.85)));
+                snapDetailTo(delta, dur);
+            }
+
+            vp.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+            }, { passive: true });
+            vp.addEventListener('touchmove', e => {
+                if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+            }, { passive: false });
+            vp.addEventListener('touchend', onEnd, { passive: true });
+            vp.addEventListener('touchcancel', onEnd, { passive: true });
+            vp.addEventListener('mousedown', e => {
+                if (!e.target.closest('button')) onStart(e.clientX, e.clientY, e.target);
+            });
+            window.addEventListener('mousemove', e => { if (tracking) onMove(e.clientX, e.clientY, null); });
+            window.addEventListener('mouseup', () => { if (tracking) onEnd(); });
+        }
 
         function renderDetailModalDOM(id) {
             const d = diaries.find(x => x.id === id);
@@ -3573,14 +3794,15 @@
             if (!vp) return false;
             bindDetailCarouselScroll();
             clearTimeout(detailCarouselScrollTimer);
+            detailCarouselScrollTimer = null;
+            clearTimeout(dc.animTimer);
+            dc.animTimer = 0;
             detailCarouselRenderSeq++;
             detailCarouselIds = buildDetailCarouselIds(id);
-            const targetIdx = Math.max(0, detailCarouselIds.indexOf(id));
+            detailCarouselIndex = Math.max(0, detailCarouselIds.indexOf(id));
             renderDetailCards();
-            detailCarouselIndex = targetIdx;
-            requestAnimationFrame(() => {
-                scrollDetailCarouselTo(targetIdx, 'instant');
-            });
+            updateDetailCarouselDots(detailCarouselIndex);
+            hydrateActiveDetailWindow();
             return true;
         }
 
@@ -5770,7 +5992,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.4</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.5</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
