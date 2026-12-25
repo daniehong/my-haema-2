@@ -527,7 +527,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.0</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.2</button>
                 </div>
             </div>
 
@@ -662,10 +662,10 @@
                     </div>
                 </div>
             </div>
-            <!-- 4-5. 휴지통 페이지 (7일 보관) -->
+            <!-- 4-5. 휴지통 페이지 (30일 보관) -->
             <div id="settingsTrashPage" class="hidden flex-1 flex flex-col overflow-hidden">
                 <div class="px-5 py-3 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between gap-2 shrink-0">
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400">삭제된 일기는 7일간 보관 후 자동 삭제됩니다.</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400">삭제된 일기는 30일간 보관 후 자동 삭제됩니다.</span>
                     <button type="button" onclick="emptyTrash()" class="shrink-0 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">비우기</button>
                 </div>
                 <div id="trashList" class="flex-1 p-5 space-y-2.5 overflow-y-auto safe-bottom"></div>
@@ -767,7 +767,7 @@
         <div id="deleteModal" class="absolute inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-5">
             <div class="bg-white dark:bg-stone-900 w-full max-w-xs rounded-2xl p-5 shadow-xl border border-stone-200 dark:border-stone-800 text-center">
                 <h3 class="font-bold text-sm text-stone-900 dark:text-stone-100">이 일기를 삭제할까요?</h3>
-                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">휴지통에서 7일간 복원할 수 있습니다.</p>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 mb-4">휴지통에서 30일간 복원할 수 있습니다.</p>
                 <div class="flex gap-2">
                     <button onclick="closeDeleteModal()" class="flex-1 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold">취소</button>
                     <button id="confirmDeleteBtn" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold">삭제</button>
@@ -819,8 +819,25 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.0';
+        const APP_VERSION = 'v1.3.2';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.2',
+                items: [
+                    '친구 수정본 모바일 넘기기 버그 4종 병합 (scroll-snap-stop: always, 사진 트랙 overscroll-behavior-x: contain, 터치 capture: true, getDetailCarouselCenterIdx 기준 스와이프, 250ms 윈도우 정착)',
+                    '델타 복원 시 lastSyncedEntryMap 동기화(restoredDeltaMap)로 복원 직후 미백업 개수 정확히 표시',
+                    'v1.3.1 임시저장·휴지통 30일 문구 수정분 모두 유지'
+                ]
+            },
+            {
+                ver: 'v1.3.1',
+                items: [
+                    '미백업 N편 개수가 추가분(delta) 백업 후에도 안 줄던 버그 수정 (lastSyncedEntryMap 기록 비교)',
+                    '임시저장 불러오기 시 없는 함수 호출 대신 renderEditorView(true)로 감정·태그·별점 UI 전체 갱신',
+                    '일기 저장 실패 시에도 초안이 삭제되던 finally 버그 수정 (성공 경로로 이동)',
+                    '편집창 단순 닫기 시 초안 보존 및 휴지통 안내 문구 7일 → 30일 전면 통일'
+                ]
+            },
             {
                 ver: 'v1.3.0',
                 items: [
@@ -844,19 +861,6 @@
                 items: [
                     '상세 카드 연속 스와이프 시 중간에 끊기며 롤백되던 현상 수정 (터치·관성 스크롤 정착 후에만 윈도우 이동, 배치 10→5 축소)',
                     '상세 필터 태그 선택 시 체크(✓) 표시 제거 및 굵기 고정으로 옆 태그 밀림 방지'
-                ]
-            },
-            {
-                ver: 'v1.2.3',
-                items: [
-                    '상세 필터 감정 아이콘을 시안 A(34px)로 확대하고 컴팩트 버튼 박스는 그대로 유지',
-                    '감정 선택·상세 필터 버튼에 중앙 정렬(text-center · w-full) 명시 및 군대 헬멧 본체 중심 보정'
-                ]
-            },
-            {
-                ver: 'v1.2.2',
-                items: [
-                    '방탄헬멧 감정 아이콘을 맑음 표정 + 피부색 배경 버전으로 교체하고 이름을 군대로 변경'
                 ]
             }
         ];
@@ -2914,7 +2918,7 @@
             renderEditorImages();
         }
 
-        function renderEditorView() {
+        function renderEditorView(skipDraftCheck = false) {
             editorTagsExpanded = false;
             editorImagesExpanded = false;
             const tagSec = document.getElementById('editorTagsSection');
@@ -2935,7 +2939,7 @@
             renderEditorTags();
             renderEditorImages();
             document.getElementById('editorView').classList.remove('hidden');
-            setTimeout(maybeRestoreEditorDraft, 50);
+            if (!skipDraftCheck) setTimeout(maybeRestoreEditorDraft, 50);
         }
 
         function onEditorDateChange() {
@@ -3103,7 +3107,6 @@
         }
 
         function closeEditorView() {
-            clearEditorDraft();
             editorSessionSeq++;
             if (getTopNav().view === 'editor') {
                 requestNavBack();
@@ -3165,10 +3168,7 @@
                 editorState.starred = Boolean(draft.starred);
                 editorState.tags = normalizeTags(draft.tags);
                 editorState.content = draft.content;
-                input.value = draft.content;
-                if (typeof renderEditorMoodSticker === 'function') renderEditorMoodSticker();
-                if (typeof renderEditorTagsUI === 'function') renderEditorTagsUI();
-                if (typeof updateEditorStarUI === 'function') updateEditorStarUI();
+                renderEditorView(true);
                 showToast('임시저장 글을 불러왔어요.');
             } else {
                 clearEditorDraft();
@@ -3217,6 +3217,8 @@
                 if (!ok) throw new Error('meta save failed');
 
                 editorInitialSnapshot = null;
+                clearEditorDraft();
+                updateCloudStatusUI();
                 showToast(orig ? '일기가 수정되었습니다.' : '일기가 저장되었습니다.');
                 diaryTagsCache.delete(targetId);
                 purgeThumbsForDiary(targetId, thumbBaseKeyFor(meta));
@@ -3225,8 +3227,6 @@
                 showToast('저장에 실패했어요. 저장 공간을 확인한 뒤 다시 시도해 주세요.');
                 return;
             } finally {
-                clearEditorDraft();
-                updateCloudStatusUI();
                 isSavingDiary = false;
             }
 
@@ -3856,7 +3856,7 @@
                         renderTimeline();
                         if (typeof curTop.scrollTop === 'number') restoreTimelineScroll(curTop.scrollTop);
                     }
-                    showToast('휴지통으로 이동했습니다. (7일 보관)');
+                    showToast('휴지통으로 이동했습니다. (30일 보관)');
                 } finally {
                     isDeletingDiary = false;
                 }
@@ -4149,12 +4149,18 @@
 
         function countUnsyncedDiaries() {
             const baseMap = gdriveConfig.lastBaseSync && gdriveConfig.lastBaseSync.entryUpdatedMap;
-            if (!baseMap) return gdriveConfig.lastSyncedAt ? diaries.filter(d => Number(d.updatedAt || 0) > Number(gdriveConfig.lastSyncedAt)).length : 0;
+            const deltaMap = gdriveConfig.lastSyncedEntryMap || null;
+            if (!baseMap && !deltaMap) {
+                return gdriveConfig.lastSyncedAt ? diaries.filter(d => Number(d.updatedAt || 0) > Number(gdriveConfig.lastSyncedAt)).length : 0;
+            }
             let count = 0;
             for (let i = 0; i < diaries.length; i++) {
                 const d = diaries[i];
-                const synced = Math.max(Number(baseMap[d.id] || 0), Number((gdriveConfig.lastSyncedEntryMap || {})[d.id] || 0));
-                if ((!baseMap[d.id] && !synced) || Number(d.updatedAt || 0) > synced) count++;
+                const syncedTs = Math.max(
+                    Number((baseMap && baseMap[d.id]) || 0),
+                    Number((deltaMap && deltaMap[d.id]) || 0)
+                );
+                if (!syncedTs || Number(d.updatedAt || 0) > syncedTs) count++;
             }
             return count;
         }
@@ -4552,7 +4558,6 @@
                         return;
                     }
 
-                    const uploadedMap = Object.fromEntries(dirtyDiaries.map(d => [d.id, d.updatedAt || 0]));
                     const deltaParts = [
                         '{\n"format":"haema-delta-v1","baseFile":' + JSON.stringify(baseFileName) +
                         ',"updatedAt":' + Date.now() +
@@ -4570,7 +4575,13 @@
                         if (!isAuto) showDiagnostic(`추가분 업로드 중... (${pct}%)`, 'progress', pct);
                     }, existingMap);
 
-                    gdriveConfig.lastSyncedEntryMap = uploadedMap;
+                    if (!gdriveConfig.lastSyncedEntryMap || typeof gdriveConfig.lastSyncedEntryMap !== 'object') {
+                        gdriveConfig.lastSyncedEntryMap = {};
+                    }
+                    for (let i = 0; i < dirtyDiaries.length; i++) {
+                        const dd = dirtyDiaries[i];
+                        gdriveConfig.lastSyncedEntryMap[dd.id] = Number(dd.updatedAt || Date.now());
+                    }
                     gdriveConfig.lastSyncedAt = Date.now();
                     persistGDriveConfig();
                     updateCloudStatusUI();
@@ -4625,8 +4636,6 @@
                         else skippedYears.push(year);
                     }
 
-                    const startUpdatedMap = snapshotEntryUpdatedMap();
-                    const startYearMap = snapshotEntryYearMap();
                     let totalBytes = 0;
                     for (let idx = 0; idx < targetGroups.length; idx++) {
                         const [year, yearList] = targetGroups[idx];
@@ -4665,12 +4674,11 @@
                         await uploadBlobToGDrive(deltaFileName, emptyDelta, null, existingMap);
                     }
 
-                    gdriveConfig.lastSyncedEntryMap = {};
                     gdriveConfig.lastBaseSync = {
                         baseFileName,
                         syncedAt: Date.now(),
-                        entryUpdatedMap: startUpdatedMap,
-                        entryYearMap: startYearMap,
+                        entryUpdatedMap: snapshotEntryUpdatedMap(),
+                        entryYearMap: snapshotEntryYearMap(),
                         syncedYears
                     };
                     gdriveConfig.lastSyncedAt = Date.now();
@@ -5921,7 +5929,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.0</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.2</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
