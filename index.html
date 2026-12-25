@@ -208,10 +208,14 @@
             background: rgba(255, 255, 255, 0.38);
             transition: transform 0.14s var(--ease-out), opacity 0.14s var(--ease-out), background-color 0.08s ease;
         }
+        .detail-dot-strip { display: flex; align-items: center; height: 16px; transition: transform .2s var(--ease-out); }
+        .detail-dot-strip .detail-dot { flex: 0 0 6px; margin: 0 5px; padding: 0; }
+        #detailCarouselViewport { overscroll-behavior-x: contain; }
         .detail-dot.is-edge-sm {
             transform: scale(0.55);
             opacity: 0.45;
         }
+        .detail-dot.is-off { transform: scale(0); opacity: 0; pointer-events: none; }
         .detail-dot.is-active {
             background: #ffffff;
             transform: scale(1.28);
@@ -3254,20 +3258,12 @@
         }
 
         // 8. 상세 보기 (좌우 카드 캐러셀 · 앞뒤 10개 슬라이딩 윈도우) & 삭제
-        const DETAIL_WINDOW_RADIUS = 10;
-        const DETAIL_WINDOW_BATCH = 5;
-        const DETAIL_WINDOW_MAX = DETAIL_WINDOW_RADIUS * 2 + 1;
 
         let detailCarouselIds = [];
         let detailCarouselIndex = 0;
-        let detailWinStart = 0;
-        let detailWinEnd = -1;
         let detailCarouselScrollBound = false;
         let detailCarouselScrollTimer = null;
         let detailCarouselRenderSeq = 0;
-        let detailWindowAdjusting = false;
-        let detailIsTouching = false;
-        let detailShiftTimer = null;
 
         function buildDetailCarouselIds(targetId) {
             let list = [];
@@ -3435,153 +3431,44 @@
             const dotsEl = document.getElementById('detailCarouselDots');
             if (!dotsEl) return;
             const total = detailCarouselIds.length;
-            if (total <= 1) {
-                dotsEl.innerHTML = '';
-                return;
-            }
-            const maxDots = 5;
-            let start = 0;
-            if (total > maxDots) {
-                start = Math.max(0, Math.min(total - maxDots, activeIdx - Math.floor(maxDots / 2)));
-            }
-            const end = Math.min(total, start + maxDots);
-            const count = end - start;
-            const hasMoreLeft = start > 0;
-            const hasMoreRight = end < total;
-
-            // 점 개수가 같으면 기존 DOM 노드를 재사용해 크기·투명도 전환 애니메이션을 살림
-            if (dotsEl.children.length !== count) {
-                dotsEl.innerHTML = '';
-                for (let k = 0; k < count; k++) {
+            if (total <= 1) { dotsEl.innerHTML = ''; return; }
+            const shown = Math.min(5, total);
+            let strip = dotsEl.querySelector('.detail-dot-strip');
+            const isNew = !strip || strip.children.length !== total || strip.dataset.seq !== String(detailCarouselRenderSeq);
+            if (isNew) {
+                dotsEl.innerHTML = `<div style="width:${shown * 16}px;height:16px;overflow:hidden"><div class="detail-dot-strip"></div></div>`;
+                strip = dotsEl.querySelector('.detail-dot-strip');
+                strip.dataset.seq = String(detailCarouselRenderSeq);
+                for (let i = 0; i < total; i++) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'detail-dot';
-                    btn.addEventListener('click', () => {
-                        const target = Number(btn.dataset.targetIdx);
-                        if (!Number.isNaN(target)) scrollDetailCarouselTo(target, 'smooth');
-                    });
-                    dotsEl.appendChild(btn);
+                    btn.setAttribute('aria-label', `${i + 1}번째 일기`);
+                    btn.addEventListener('click', () => scrollDetailCarouselTo(i, 'smooth'));
+                    strip.appendChild(btn);
                 }
             }
-            for (let k = 0; k < count; k++) {
-                const i = start + k;
-                const btn = dotsEl.children[k];
-                btn.dataset.targetIdx = String(i);
-                btn.setAttribute('aria-label', `${i + 1}번째 일기`);
-                const isActive = i === activeIdx;
-                const isLeftEdge = hasMoreLeft && k === 0;
-                const isRightEdge = hasMoreRight && k === count - 1;
-                btn.classList.toggle('is-active', isActive);
-                btn.classList.toggle('is-edge-sm', !isActive && (isLeftEdge || isRightEdge));
-            }
+            let start = isNew ? activeIdx - 2 : Number(strip.dataset.start);
+            if (activeIdx > start + shown - 2) start = activeIdx - shown + 2;
+            if (activeIdx < start + 1) start = activeIdx - 1;
+            start = Math.max(0, Math.min(total - shown, start));
+            strip.dataset.start = String(start);
+            strip.style.transform = `translateX(${-start * 16}px)`;
+            [...strip.children].forEach((btn, i) => {
+                const off = i < start || i >= start + shown;
+                const edge = (i === start && start > 0) || (i === start + shown - 1 && start + shown < total);
+                btn.classList.toggle('is-active', i === activeIdx);
+                btn.classList.toggle('is-off', off);
+                btn.classList.toggle('is-edge-sm', !off && edge && i !== activeIdx);
+            });
         }
 
-        function renderDetailWindowAround(centerIdx) {
+        function renderDetailCards() {
             const vp = document.getElementById('detailCarouselViewport');
             if (!vp) return;
             releaseAllDetailMedia();
-            const total = detailCarouselIds.length;
             const byId = new Map(diaries.map(x => [x.id, x]));
-            detailWinStart = Math.max(0, centerIdx - DETAIL_WINDOW_RADIUS);
-            detailWinEnd = Math.min(total - 1, centerIdx + DETAIL_WINDOW_RADIUS);
-            const html = [];
-            for (let i = detailWinStart; i <= detailWinEnd; i++) {
-                const entry = byId.get(detailCarouselIds[i]);
-                if (entry) html.push(detailCardHtml(entry, i));
-            }
-            vp.innerHTML = html.join('');
-        }
-
-        function scheduleDetailWindowShift(activeIdx) {
-            clearTimeout(detailShiftTimer);
-            detailShiftTimer = setTimeout(() => {
-                if (detailIsTouching || detailWindowAdjusting) {
-                    scheduleDetailWindowShift(detailCarouselIndex);
-                    return;
-                }
-                shiftDetailWindowIfNeeded(activeIdx);
-            }, 250);
-        }
-
-        function shiftDetailWindowIfNeeded(activeIdx) {
-            if (detailIsTouching) return;
-            const vp = document.getElementById('detailCarouselViewport');
-            if (!vp || detailWindowAdjusting) return;
-            const total = detailCarouselIds.length;
-            if (total <= DETAIL_WINDOW_MAX) return;
-
-            const nearLeft = activeIdx - detailWinStart <= 2 && detailWinStart > 0;
-            const nearRight = detailWinEnd - activeIdx <= 2 && detailWinEnd < total - 1;
-            if (!nearLeft && !nearRight) return;
-
-            detailWindowAdjusting = true;
-            const byId = new Map(diaries.map(x => [x.id, x]));
-            const prevSnap = vp.style.scrollSnapType;
-            vp.style.scrollSnapType = 'none';
-
-            const anchor = vp.querySelector(`.detail-carousel-card[data-detail-idx="${activeIdx}"]`);
-            const anchorOffset = anchor ? (anchor.offsetLeft - vp.scrollLeft) : 0;
-
-            if (nearLeft) {
-                const newStart = Math.max(0, detailWinStart - DETAIL_WINDOW_BATCH);
-                const addCount = detailWinStart - newStart;
-                if (addCount > 0) {
-                    const frag = document.createElement('template');
-                    const parts = [];
-                    for (let i = newStart; i < detailWinStart; i++) {
-                        const entry = byId.get(detailCarouselIds[i]);
-                        if (entry) parts.push(detailCardHtml(entry, i));
-                    }
-                    frag.innerHTML = parts.join('');
-                    vp.insertBefore(frag.content, vp.firstChild);
-                    detailWinStart = newStart;
-                    if (anchor) {
-                        vp.scrollTo({ left: Math.max(0, anchor.offsetLeft - anchorOffset), behavior: 'instant' });
-                    }
-                }
-                while (detailWinEnd - detailWinStart + 1 > DETAIL_WINDOW_MAX && detailWinEnd > activeIdx + 2) {
-                    const last = vp.lastElementChild;
-                    if (!last) break;
-                    releaseDetailCardMedia(last);
-                    last.remove();
-                    detailWinEnd--;
-                }
-            } else if (nearRight) {
-                const newEnd = Math.min(total - 1, detailWinEnd + DETAIL_WINDOW_BATCH);
-                if (newEnd > detailWinEnd) {
-                    const frag = document.createElement('template');
-                    const parts = [];
-                    for (let i = detailWinEnd + 1; i <= newEnd; i++) {
-                        const entry = byId.get(detailCarouselIds[i]);
-                        if (entry) parts.push(detailCardHtml(entry, i));
-                    }
-                    frag.innerHTML = parts.join('');
-                    vp.appendChild(frag.content);
-                    detailWinEnd = newEnd;
-                }
-                if (detailWinEnd - detailWinStart + 1 > DETAIL_WINDOW_MAX && detailWinStart < activeIdx - 2) {
-                    while (detailWinEnd - detailWinStart + 1 > DETAIL_WINDOW_MAX && detailWinStart < activeIdx - 2) {
-                        const first = vp.firstElementChild;
-                        if (!first) break;
-                        releaseDetailCardMedia(first);
-                        first.remove();
-                        detailWinStart++;
-                    }
-                    if (anchor) {
-                        vp.scrollTo({ left: Math.max(0, anchor.offsetLeft - anchorOffset), behavior: 'instant' });
-                    }
-                }
-            }
-
-            requestAnimationFrame(() => {
-                if (anchor) {
-                    vp.scrollTo({ left: Math.max(0, anchor.offsetLeft - anchorOffset), behavior: 'instant' });
-                }
-                requestAnimationFrame(() => {
-                    vp.style.scrollSnapType = prevSnap || '';
-                    detailWindowAdjusting = false;
-                });
-            });
+            vp.innerHTML = detailCarouselIds.map((id, i) => byId.has(id) ? detailCardHtml(byId.get(id), i) : '').join('');
         }
 
         function updateDetailCarouselActiveState(activeIdx) {
@@ -3612,15 +3499,11 @@
                     }
                 });
             }
-            scheduleDetailWindowShift(activeIdx);
         }
 
         function scrollDetailCarouselTo(idx, behavior = 'instant') {
             const vp = document.getElementById('detailCarouselViewport');
             if (!vp) return;
-            if (idx < detailWinStart || idx > detailWinEnd) {
-                renderDetailWindowAround(idx);
-            }
             const card = vp.querySelector(`.detail-carousel-card[data-detail-idx="${idx}"]`);
             if (!card) return;
             const targetLeft = card.offsetLeft - (vp.clientWidth - card.offsetWidth) / 2;
@@ -3665,13 +3548,10 @@
             let visualRaf = 0;
             let lastVisualIdx = -1;
             vp.addEventListener('scroll', () => {
-                if (detailWindowAdjusting) return;
-                clearTimeout(detailShiftTimer);
                 // 스크롤 중 중앙을 넘는 즉시 밝기·크기·하단 점을 실시간 반영 (멈출 때까지 기다리지 않음)
                 if (!visualRaf) {
                     visualRaf = requestAnimationFrame(() => {
                         visualRaf = 0;
-                        if (detailWindowAdjusting) return;
                         const liveIdx = getDetailCarouselCenterIdx(vp);
                         if (liveIdx !== lastVisualIdx) {
                             lastVisualIdx = liveIdx;
@@ -3679,70 +3559,19 @@
                         }
                     });
                 }
-                // 이미지 로딩·메모리 해제·윈도우 이동만 스크롤 정착 직후 실행
+                // 이미지 로딩·메모리 해제만 스크롤 정착 직후 실행
                 clearTimeout(detailCarouselScrollTimer);
                 detailCarouselScrollTimer = setTimeout(() => {
-                    if (detailWindowAdjusting) return;
                     const bestIdx = getDetailCarouselCenterIdx(vp);
                     lastVisualIdx = bestIdx;
                     if (bestIdx !== detailCarouselIndex) {
                         updateDetailCarouselActiveState(bestIdx);
                     } else {
                         setDetailCarouselVisualActive(bestIdx);
-                        scheduleDetailWindowShift(bestIdx);
                     }
                 }, 40);
             }, { passive: true });
-
-            // 모바일 웹뷰 등에서 내부 세로 스크롤이 가로 스와이프를 삼키는 경우를 대비한 스와이프 보강
-            let swipeStartX = 0, swipeStartY = 0, swipeStartLeft = 0, swipeStartIdx = 0, swipeActive = false;
-            vp.addEventListener('touchstart', (e) => {
-                detailIsTouching = true;
-                clearTimeout(detailShiftTimer);
-                if (e.touches.length !== 1) { swipeActive = false; return; }
-                const target = e.target;
-                if (target && target.closest && target.closest('[data-photo-track]')) {
-                    swipeActive = false;
-                    return;
-                }
-                swipeActive = true;
-                swipeStartX = e.touches[0].clientX;
-                swipeStartY = e.touches[0].clientY;
-                swipeStartLeft = vp.scrollLeft;
-                swipeStartIdx = getDetailCarouselCenterIdx(vp);
-            }, { passive: true, capture: true });
-
-            const onTouchFinish = () => {
-                detailIsTouching = false;
-                scheduleDetailWindowShift(detailCarouselIndex);
-            };
-
-            vp.addEventListener('touchcancel', () => {
-                swipeActive = false;
-                onTouchFinish();
-            }, { passive: true, capture: true });
-
-            vp.addEventListener('touchend', (e) => {
-                onTouchFinish();
-                if (!swipeActive || !e.changedTouches || !e.changedTouches.length) return;
-                swipeActive = false;
-                const dx = e.changedTouches[0].clientX - swipeStartX;
-                const dy = e.changedTouches[0].clientY - swipeStartY;
-                if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-                // 기본 스크롤이 이미 이동했으면 중복 이동하지 않음
-                if (Math.abs(vp.scrollLeft - swipeStartLeft) >= 18) return;
-                const nextIdx = Math.max(0, Math.min(detailCarouselIds.length - 1, swipeStartIdx + (dx < 0 ? 1 : -1)));
-                if (nextIdx !== detailCarouselIndex) {
-                    scrollDetailCarouselTo(nextIdx, 'smooth');
-                }
-            }, { passive: true, capture: true });
-
-            vp.addEventListener('scrollend', () => {
-                if (!detailIsTouching && !detailWindowAdjusting) {
-                    scheduleDetailWindowShift(detailCarouselIndex);
-                }
-            }, { passive: true });
-        }
+            }
 
         function renderDetailModalDOM(id) {
             const d = diaries.find(x => x.id === id);
@@ -3753,7 +3582,7 @@
             detailCarouselRenderSeq++;
             detailCarouselIds = buildDetailCarouselIds(id);
             const targetIdx = Math.max(0, detailCarouselIds.indexOf(id));
-            renderDetailWindowAround(targetIdx);
+            renderDetailCards();
             detailCarouselIndex = targetIdx;
             requestAnimationFrame(() => {
                 scrollDetailCarouselTo(targetIdx, 'instant');
