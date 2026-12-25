@@ -531,7 +531,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.2</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.4</button>
                 </div>
             </div>
 
@@ -823,8 +823,16 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.3';
+        const APP_VERSION = 'v1.3.4';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.4',
+                items: [
+                    '친구 수정본 검증 반영: 슬라이딩 윈도우 DOM 추가·제거 방식을 제거하고 전체 카드 렌더 + 활성 ±2장 사진 지연 로드로 롤백 원인 근본 차단',
+                    '하단 점을 인스타식 슬라이딩 스트립(.detail-dot-strip)으로 통일하고 모달 재오픈 시 이전 스크롤 타이머 정리',
+                    '상단 버전 배지·업데이트 내역 버전(v1.3.4) 동기화 및 최근 5개 버전만 유지'
+                ]
+            },
             {
                 ver: 'v1.3.3',
                 items: [
@@ -856,21 +864,6 @@
                     '백업 시 사진 읽기 실패하면 빈 목록으로 덮어쓰지 않고 중단·안내',
                     '복원 시 삭제 기록은 즉시 삭제 대신 휴지통 이동 및 더 최신 로컬 일기 보호',
                     '휴지통 보관 기간 7일 → 30일 연장'
-                ]
-            },
-            {
-                ver: 'v1.2.5',
-                items: [
-                    'updateFilterMoodStates가 필터 감정 버튼의 컴팩트·중앙정렬 클래스를 덮어쓰던 버그 수정',
-                    '상세 필터 재오픈 시 선택된 감정이 있는 페이지로 자동 스크롤 및 하단 점 동기화',
-                    '감정 선택 팝 애니메이션을 2페이지 이상 모든 페이지에 동일 적용'
-                ]
-            },
-            {
-                ver: 'v1.2.4',
-                items: [
-                    '상세 카드 연속 스와이프 시 중간에 끊기며 롤백되던 현상 수정 (터치·관성 스크롤 정착 후에만 윈도우 이동, 배치 10→5 축소)',
-                    '상세 필터 태그 선택 시 체크(✓) 표시 제거 및 굵기 고정으로 옆 태그 밀림 방지'
                 ]
             }
         ];
@@ -3257,7 +3250,7 @@
             }
         }
 
-        // 8. 상세 보기 (좌우 카드 캐러셀 · 앞뒤 10개 슬라이딩 윈도우) & 삭제
+        // 8. 상세 보기 (좌우 카드 캐러셀 · 전체 카드 렌더 + 활성 ±2장 이미지 지연 로드) & 삭제
 
         let detailCarouselIds = [];
         let detailCarouselIndex = 0;
@@ -3579,6 +3572,7 @@
             const vp = document.getElementById('detailCarouselViewport');
             if (!vp) return false;
             bindDetailCarouselScroll();
+            clearTimeout(detailCarouselScrollTimer);
             detailCarouselRenderSeq++;
             detailCarouselIds = buildDetailCarouselIds(id);
             const targetIdx = Math.max(0, detailCarouselIds.indexOf(id));
@@ -5776,7 +5770,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.2</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.4</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
