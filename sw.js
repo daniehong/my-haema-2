@@ -1,7 +1,7 @@
 // Offline-first support for the Haema diary app on GitHub Pages.
 // Google sign-in and Drive/API requests are intentionally network-only.
 
-const CACHE_NAME = "haema-diary-v3";
+const CACHE_NAME = "haema-diary-v4";
 const APP_BASE = new URL("./", self.registration.scope);
 const ROOT_URL = APP_BASE.href;
 const INDEX_URL = new URL("index.html", APP_BASE).href;
