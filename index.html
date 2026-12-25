@@ -220,19 +220,20 @@
             height: 6px;
             border-radius: 9999px;
             background: rgba(255, 255, 255, 0.38);
-            transition: transform 0.14s var(--ease-out), opacity 0.14s var(--ease-out), background-color 0.08s ease;
+            will-change: transform, opacity;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, background-color 0.18s ease;
         }
-        .detail-dot-strip { display: flex; align-items: center; height: 16px; will-change: transform; transform: translate3d(0, 0, 0); transition: transform .22s var(--ease-out); }
-        .detail-dot-strip .detail-dot { flex: 0 0 6px; margin: 0 5px; padding: 0; }
+        .detail-dot-strip { position: relative; width: 100%; height: 16px; will-change: transform; transform: translate3d(0, 0, 0); transition: transform .24s cubic-bezier(0.22, 1, 0.36, 1); }
+        .detail-dot-strip .detail-dot { position: absolute; top: 50%; left: 0; margin: -3px 0 0 5px; padding: 0; }
         #detailCarouselViewport { overscroll-behavior-x: contain; }
         .detail-dot.is-edge-sm {
-            transform: scale(0.55);
-            opacity: 0.45;
+            transform: scale(0.56);
+            opacity: 0.46;
         }
-        .detail-dot.is-off { transform: scale(0); opacity: 0; pointer-events: none; }
+        .detail-dot.is-off { transform: scale(0.15); opacity: 0; pointer-events: none; }
         .detail-dot.is-active {
             background: #ffffff;
-            transform: scale(1.28);
+            transform: scale(1.3);
             opacity: 1;
         }
         /* 색상·배경 전환 지연 없이 즉시 반영 (의도된 전역 규칙) */
@@ -545,7 +546,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.6</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.8</button>
                 </div>
             </div>
 
@@ -842,8 +843,24 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.6';
+        const APP_VERSION = 'v1.3.8';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.3.8',
+                items: [
+                    '옆 카드 썸네일이 캐시 완료 후에도 loading-thumb 가드에 막혀 빈칸으로 남던 버그 수정 및 실패 시 상태(0) 복구 추가',
+                    '상세 캐러셀 onStart()에서 transition을 항상 즉시 끄고 DOMMatrix 현재 위치를 이어받도록 수정 (연속 스와이프 끈적임·순간이동 방지)'
+                ]
+            },
+            {
+                ver: 'v1.3.7',
+                items: [
+                    '기존 IndexedDB 썸네일 재사용 기반 ±2장(최대 5장) 메모리 ObjectURL 캐시 적용 및 범위 이탈 시 즉시 revokeObjectURL (저장 용량 증가 0)',
+                    '사진 2장 이상 활성 카드도 캐시된 썸네일을 먼저 유지한 채 원본 로드 후 교체해 전환 깜빡임 완화',
+                    '하단 점(.detail-dot-strip)을 번호 고정(keyed Map) 연속 슬라이딩 구조로 교체해 연타 시 점 깜빡임 제거',
+                    '스와이프 스냅 도중 재터치 시 취소 대신 즉시 확정(finishDetailSnap)해 연타 되감김 느낌 방지'
+                ]
+            },
             {
                 ver: 'v1.3.6',
                 items: [
@@ -865,20 +882,6 @@
                     '친구 수정본 검증 반영: 슬라이딩 윈도우 DOM 추가·제거 방식을 제거하고 전체 카드 렌더 + 활성 ±2장 사진 지연 로드로 롤백 원인 근본 차단',
                     '하단 점을 인스타식 슬라이딩 스트립(.detail-dot-strip)으로 통일하고 모달 재오픈 시 이전 스크롤 타이머 정리',
                     '상단 버전 배지·업데이트 내역 버전(v1.3.4) 동기화 및 최근 5개 버전만 유지'
-                ]
-            },
-            {
-                ver: 'v1.3.3',
-                items: [
-                    '태그 여러 개 선택 시 AND가 아닌 OR 조건으로 검색하도록 수정'
-                ]
-            },
-            {
-                ver: 'v1.3.2',
-                items: [
-                    '친구 수정본 모바일 넘기기 버그 4종 병합 (scroll-snap-stop: always, 사진 트랙 overscroll-behavior-x: contain, 터치 capture: true, getDetailCarouselCenterIdx 기준 스와이프, 250ms 윈도우 정착)',
-                    '델타 복원 시 lastSyncedEntryMap 동기화(restoredDeltaMap)로 복원 직후 미백업 개수 정확히 표시',
-                    'v1.3.1 임시저장·휴지통 30일 문구 수정분 모두 유지'
                 ]
             }
         ];
@@ -3281,8 +3284,97 @@
             step: 340,
             cardW: 328,
             gap: 12,
-            byId: null
+            byId: null,
+            thumbCache: new Map(), // id -> { src, isObjectUrl, mime, ext } (최대 ±2장, 5장 유지)
+            thumbPending: new Set(),
+            dotNodes: new Map(),   // realIdx -> <button> (번호 고정, 깜빡임 제거)
+            dotStart: 0
         };
+
+        function clearDetailThumbCache() {
+            for (const item of dc.thumbCache.values()) {
+                if (item && item.isObjectUrl && item.src) {
+                    try { URL.revokeObjectURL(item.src); } catch (e) {}
+                }
+            }
+            dc.thumbCache.clear();
+            dc.thumbPending.clear();
+        }
+
+        function isUrlInDetailThumbCache(src) {
+            if (!src) return false;
+            for (const item of dc.thumbCache.values()) {
+                if (item && item.src === src) return true;
+            }
+            return false;
+        }
+
+        function evictDetailThumbCache(activeIdx) {
+            const keep = new Set();
+            for (let i = Math.max(0, activeIdx - 2); i <= Math.min(detailCarouselIds.length - 1, activeIdx + 2); i++) {
+                keep.add(detailCarouselIds[i]);
+            }
+            for (const [id, item] of Array.from(dc.thumbCache.entries())) {
+                if (!keep.has(id)) {
+                    if (item && item.isObjectUrl && item.src) {
+                        try { URL.revokeObjectURL(item.src); } catch (e) {}
+                    }
+                    dc.thumbCache.delete(id);
+                }
+            }
+            for (const id of Array.from(dc.thumbPending)) {
+                if (!keep.has(id)) dc.thumbPending.delete(id);
+            }
+            return keep;
+        }
+
+        function preloadDetailThumb(id, seq) {
+            if (!id || dc.thumbCache.has(id) || dc.thumbPending.has(id)) return;
+            const d = (dc.byId && dc.byId.get(id)) || diaries.find(x => x.id === id);
+            if (!d || getDiaryPhotoCount(d) <= 0) return;
+            dc.thumbPending.add(id);
+            loadOrBuildTimelineThumb(d).then(async (res) => {
+                if (seq !== detailCarouselRenderSeq || !dc.thumbPending.has(id)) {
+                    if (res && res.isObjectUrl && res.src) {
+                        try { URL.revokeObjectURL(res.src); } catch (e) {}
+                    }
+                    return;
+                }
+                if (!res || !res.src) {
+                    dc.thumbPending.delete(id);
+                    const slot = dc.slots.find(s => s.dataset.id === id);
+                    const imgsEl = slot ? slot.querySelector(`[data-detail-imgs="${CSS.escape ? CSS.escape(id) : id}"]`) : null;
+                    if (imgsEl && imgsEl.dataset.loaded === 'loading-thumb') imgsEl.dataset.loaded = '0';
+                    return;
+                }
+                if (res.isObjectUrl) {
+                    try {
+                        const pre = new Image();
+                        pre.src = res.src;
+                        if (typeof pre.decode === 'function') await pre.decode();
+                    } catch (e) {}
+                }
+                if (seq !== detailCarouselRenderSeq || !dc.thumbPending.has(id)) {
+                    if (res.isObjectUrl && res.src) {
+                        try { URL.revokeObjectURL(res.src); } catch (e) {}
+                    }
+                    return;
+                }
+                dc.thumbPending.delete(id);
+                dc.thumbCache.set(id, res);
+                // 현재 화면 3슬롯에 해당 카드가 보이면 즉시 반영
+                const slot = dc.slots.find(s => s.dataset.id === id);
+                if (slot) {
+                    const isAct = id === detailCarouselIds[detailCarouselIndex];
+                    hydrateDetailCardImages(id, seq, isAct ? 'full' : 'thumb');
+                }
+            }).catch(() => {
+                dc.thumbPending.delete(id);
+                const slot = dc.slots.find(s => s.dataset.id === id);
+                const imgsEl = slot ? slot.querySelector(`[data-detail-imgs="${CSS.escape ? CSS.escape(id) : id}"]`) : null;
+                if (imgsEl && imgsEl.dataset.loaded === 'loading-thumb') imgsEl.dataset.loaded = '0';
+            });
+        }
 
         function buildDetailCarouselIds(targetId) {
             let list = [];
@@ -3342,7 +3434,15 @@
             if (!container) return;
             const imgsEl = container.querySelector('[data-detail-imgs]');
             if (!imgsEl) return;
-            imgsEl.querySelectorAll('img').forEach(img => releaseTimelineImgUrl(img));
+            imgsEl.querySelectorAll('img').forEach(img => {
+                const src = img.getAttribute('src') || '';
+                if (isUrlInDetailThumbCache(src)) {
+                    try { img.removeAttribute('src'); } catch (e) {}
+                    delete img.dataset.objectUrl;
+                    return;
+                }
+                releaseTimelineImgUrl(img);
+            });
             if (imgsEl.dataset.loaded && imgsEl.dataset.loaded !== '0') {
                 imgsEl.innerHTML = '';
                 imgsEl.dataset.loaded = '0';
@@ -3378,6 +3478,9 @@
             dc.animDelta = 0;
             dc.offsetPx = 0;
             dc.byId = null;
+            clearDetailThumbCache();
+            dc.dotNodes.clear();
+            dc.dotStart = 0;
         }
 
         function measureDetailCarousel() {
@@ -3444,42 +3547,36 @@
 
             const currentState = imgsEl.dataset.loaded || '0';
             if (currentState === 'full' || currentState === 'loading-full') return;
-            if (mode === 'thumb' && (currentState === 'thumb' || currentState === 'loading-thumb')) return;
+            if (mode === 'thumb' && currentState === 'thumb') return;
 
             const ratioClass = d.photoRatio === '4:3' ? 'aspect-[4/3]' : 'aspect-square';
             const escId = escapeHtml(d.id).replace(/'/g, '&#39;');
 
+            const cachedThumb = dc.thumbCache.get(id);
+            const paintThumb = (res) => {
+                if (!res || !res.src) return;
+                imgsEl.dataset.loaded = 'thumb';
+                imgsEl.className = 'relative';
+                imgsEl.innerHTML = `<img decoding="async" src="${res.src}" onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', 0)" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">` +
+                    (photoCount > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-medium pointer-events-none">1 / ${photoCount}</div>` : '');
+            };
+
             if (mode === 'thumb' || photoCount === 1) {
-                if (currentState === 'thumb' || currentState === 'loading-thumb') return;
+                if (currentState === 'thumb') return;
+                if (cachedThumb && cachedThumb.src) {
+                    paintThumb(cachedThumb);
+                    return;
+                }
+                if (currentState === 'loading-thumb') return;
                 imgsEl.dataset.loaded = 'loading-thumb';
-                loadOrBuildTimelineThumb(d).then((res) => {
-                    if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected || slot.dataset.id !== id) {
-                        if (res && res.isObjectUrl && res.src) {
-                            try { URL.revokeObjectURL(res.src); } catch (e) {}
-                        }
-                        return;
-                    }
-                    if (!res || !res.src) {
-                        imgsEl.dataset.loaded = '0';
-                        return;
-                    }
-                    if (imgsEl.dataset.loaded === 'full' || imgsEl.dataset.loaded === 'loading-full') {
-                        if (res.isObjectUrl && res.src) {
-                            try { URL.revokeObjectURL(res.src); } catch (e) {}
-                        }
-                        return;
-                    }
-                    imgsEl.dataset.loaded = 'thumb';
-                    imgsEl.className = 'relative';
-                    imgsEl.innerHTML = `<img decoding="async" onclick="event.stopPropagation(); openDetailCardLightbox('${escId}', 0)" class="w-full ${ratioClass} object-cover rounded-xl border border-stone-200 dark:border-stone-700 cursor-zoom-in">` +
-                        (photoCount > 1 ? `<div data-photo-count class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-medium pointer-events-none">1 / ${photoCount}</div>` : '');
-                    const img = imgsEl.querySelector('img');
-                    if (img) applyTimelineImgResult(img, res);
-                });
+                preloadDetailThumb(id, seq);
                 return;
             }
 
-            // 활성 카드가 2장 이상이면 사진 슬라이더 로드
+            // 활성 카드가 2장 이상이면 캐시된 썸네일을 먼저 깔아 깜빡임을 막고 원본을 로드
+            if (currentState !== 'thumb' && cachedThumb && cachedThumb.src) {
+                paintThumb(cachedThumb);
+            }
             imgsEl.dataset.loaded = 'loading-full';
             getDiaryImages(d.id).then((imgs) => {
                 if (seq !== detailCarouselRenderSeq || !imgsEl.isConnected || slot.dataset.id !== id) return;
@@ -3487,7 +3584,14 @@
                     imgsEl.remove();
                     return;
                 }
-                imgsEl.querySelectorAll('img').forEach(releaseTimelineImgUrl);
+                imgsEl.querySelectorAll('img').forEach(img => {
+                    const src = img.getAttribute('src') || '';
+                    if (isUrlInDetailThumbCache(src)) {
+                        try { img.removeAttribute('src'); } catch (e) {}
+                        return;
+                    }
+                    releaseTimelineImgUrl(img);
+                });
                 imgsEl.dataset.loaded = 'full';
                 const n = imgs.length;
                 imgsEl.className = 'relative';
@@ -3512,9 +3616,18 @@
             const top = getTopNav();
             if (top && top.modal === 'detail') top.diaryId = activeId;
             const seq = detailCarouselRenderSeq;
+            // ±2장(최대 5장)만 메모리 캐시 유지, 벗어나면 즉시 revokeObjectURL
+            evictDetailThumbCache(detailCarouselIndex);
             hydrateDetailCardImages(activeId, seq, 'full');
             if (detailCarouselIndex - 1 >= 0) hydrateDetailCardImages(detailCarouselIds[detailCarouselIndex - 1], seq, 'thumb');
             if (detailCarouselIndex + 1 < detailCarouselIds.length) hydrateDetailCardImages(detailCarouselIds[detailCarouselIndex + 1], seq, 'thumb');
+            // 가까운 순서대로 ±2장 썸네일 선로딩 (저장 용량 증가 0)
+            [0, 1, -1, 2, -2].forEach(offset => {
+                const k = detailCarouselIndex + offset;
+                if (k >= 0 && k < detailCarouselIds.length) {
+                    preloadDetailThumb(detailCarouselIds[k], seq);
+                }
+            });
         }
 
         async function openDetailCardLightbox(id, imgIdx) {
@@ -3524,27 +3637,60 @@
             openLightbox(imgIdx);
         }
 
-        // 인스타식 연속 슬라이딩 점 스트립 (DOM 최대 7개만 유지해 렉 없이 부드럽게 이동)
+        // 번호 고정(keyed Map) 인스타식 연속 슬라이딩 점 스트립 (최대 ~9개 노드, 연타 깜빡임 제거)
         function updateDetailCarouselDots(activeIdx) {
             const dotsEl = document.getElementById('detailCarouselDots');
             if (!dotsEl) return;
             const total = detailCarouselIds.length;
-            if (total <= 1) { dotsEl.innerHTML = ''; return; }
+            if (total <= 1) {
+                dotsEl.innerHTML = '';
+                dc.dotNodes.clear();
+                dc.dotStart = 0;
+                return;
+            }
             const shown = Math.min(5, total);
             const useSlide = total > shown;
-            const btnCount = useSlide ? shown + 2 : shown; // 좌/우 버퍼 1개씩(총 7개)으로 연속 슬라이드
             const seqStr = String(detailCarouselRenderSeq);
 
             let strip = dotsEl.querySelector('.detail-dot-strip');
-            const isNew = !strip || strip.children.length !== btnCount || strip.dataset.seq !== seqStr;
+            const isNew = !strip || strip.dataset.seq !== seqStr;
             if (isNew) {
+                dc.dotNodes.clear();
+                dc.dotStart = Math.max(0, Math.min(total - shown, activeIdx - 2));
                 dotsEl.innerHTML = `<div style="width:${shown * 16}px;height:16px;overflow:hidden"><div class="detail-dot-strip"></div></div>`;
                 strip = dotsEl.querySelector('.detail-dot-strip');
                 strip.dataset.seq = seqStr;
-                for (let k = 0; k < btnCount; k++) {
-                    const btn = document.createElement('button');
+            }
+
+            let nextStart = dc.dotStart;
+            if (useSlide) {
+                if (activeIdx > nextStart + shown - 2) nextStart = activeIdx - shown + 2;
+                if (activeIdx < nextStart + 1) nextStart = activeIdx - 1;
+                nextStart = Math.max(0, Math.min(total - shown, nextStart));
+            } else {
+                nextStart = 0;
+            }
+            dc.dotStart = nextStart;
+
+            const keepMin = useSlide ? Math.max(0, dc.dotStart - 2) : 0;
+            const keepMax = useSlide ? Math.min(total - 1, dc.dotStart + shown + 1) : total - 1;
+
+            for (const [idx, btn] of Array.from(dc.dotNodes.entries())) {
+                if (idx < keepMin || idx > keepMax) {
+                    btn.remove();
+                    dc.dotNodes.delete(idx);
+                }
+            }
+
+            for (let idx = keepMin; idx <= keepMax; idx++) {
+                let btn = dc.dotNodes.get(idx);
+                if (!btn) {
+                    btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'detail-dot';
+                    btn.className = 'detail-dot is-off';
+                    btn.style.left = `${idx * 16}px`;
+                    btn.dataset.targetIdx = String(idx);
+                    btn.setAttribute('aria-label', `${idx + 1}번째 일기`);
                     btn.addEventListener('click', (ev) => {
                         ev.stopPropagation();
                         const target = Number(btn.dataset.targetIdx);
@@ -3553,63 +3699,28 @@
                         }
                     });
                     strip.appendChild(btn);
+                    dc.dotNodes.set(idx, btn);
+                    if (!isNew) void btn.offsetWidth;
+                }
+
+                const inWindow = !useSlide || (idx >= dc.dotStart && idx < dc.dotStart + shown);
+                const isLeftEdge = useSlide && idx === dc.dotStart && dc.dotStart > 0;
+                const isRightEdge = useSlide && idx === dc.dotStart + shown - 1 && dc.dotStart + shown < total;
+
+                btn.classList.remove('is-active', 'is-edge-sm', 'is-off');
+                if (!inWindow) {
+                    btn.classList.add('is-off');
+                } else if (idx === activeIdx) {
+                    btn.classList.add('is-active');
+                } else if (isLeftEdge || isRightEdge) {
+                    btn.classList.add('is-edge-sm');
                 }
             }
 
-            if (!useSlide) {
-                strip.style.transition = 'none';
-                strip.style.transform = 'translate3d(0,0,0)';
-                [...strip.children].forEach((btn, k) => {
-                    btn.dataset.targetIdx = String(k);
-                    btn.setAttribute('aria-label', `${k + 1}번째 일기`);
-                    btn.classList.toggle('is-active', k === activeIdx);
-                    btn.classList.toggle('is-edge-sm', false);
-                    btn.classList.toggle('is-off', false);
-                });
-                return;
-            }
-
-            const prevStart = isNew ? NaN : Number(strip.dataset.start);
-            let start = Number.isNaN(prevStart) ? (activeIdx - 2) : prevStart;
-            if (activeIdx > start + shown - 2) start = activeIdx - shown + 2;
-            if (activeIdx < start + 1) start = activeIdx - 1;
-            start = Math.max(0, Math.min(total - shown, start));
-            strip.dataset.start = String(start);
-
-            const applyDotStates = () => {
-                [...strip.children].forEach((btn, k) => {
-                    const realIdx = start + k - 1; // k=0 왼쪽 버퍼, k=1..5 표시 창, k=6 오른쪽 버퍼
-                    const inBounds = realIdx >= 0 && realIdx < total;
-                    const isLeftEdge = k === 1 && start > 0;
-                    const isRightEdge = k === shown && start + shown < total;
-                    const isBuffer = k === 0 || k === btnCount - 1;
-                    btn.dataset.targetIdx = inBounds ? String(realIdx) : '';
-                    btn.setAttribute('aria-label', inBounds ? `${realIdx + 1}번째 일기` : '');
-                    btn.classList.toggle('is-off', !inBounds);
-                    btn.classList.toggle('is-active', inBounds && realIdx === activeIdx);
-                    btn.classList.toggle('is-edge-sm', inBounds && realIdx !== activeIdx && (isLeftEdge || isRightEdge || isBuffer));
-                });
-            };
-
-            const delta = (!isNew && !Number.isNaN(prevStart)) ? (start - prevStart) : 0;
-            if (delta === 0) {
-                applyDotStates();
-                strip.style.transition = 'none';
-                strip.style.transform = 'translate3d(-16px,0,0)';
-                return;
-            }
-
-            // 1칸/여러 칸 이동 시 반대 방향으로 즉시 보정 후 -16px로 부드럽게 슬라이드
-            const clampedDelta = Math.max(-1, Math.min(1, delta));
-            strip.style.transition = 'none';
-            strip.style.transform = `translate3d(${-16 + clampedDelta * 16}px,0,0)`;
-            applyDotStates();
-            void strip.offsetWidth;
-            requestAnimationFrame(() => {
-                if (!strip.isConnected) return;
-                strip.style.transition = 'transform .22s var(--ease-out)';
-                strip.style.transform = 'translate3d(-16px,0,0)';
-            });
+            strip.style.transition = isNew
+                ? 'none'
+                : 'transform .24s cubic-bezier(0.22, 1, 0.36, 1)';
+            strip.style.transform = `translate3d(${-dc.dotStart * 16}px,0,0)`;
         }
 
         function shiftDetailSlots(delta) {
@@ -3732,12 +3843,12 @@
 
                 measureDetailCarousel();
                 let curPx = 0;
+                try {
+                    const m = new DOMMatrix(getComputedStyle(track).transform);
+                    curPx = m.m41 || 0;
+                } catch (e) { curPx = 0; }
+                track.style.transition = 'none';
                 if (dc.animDelta !== 0) {
-                    try {
-                        const m = new DOMMatrix(getComputedStyle(track).transform);
-                        curPx = m.m41 || 0;
-                    } catch (e) { curPx = 0; }
-                    track.style.transition = 'none';
                     dc.animDelta = 0;
                     if (Math.abs(curPx) >= dc.step * 0.5) {
                         const commitDelta = curPx < 0 ? 1 : -1;
@@ -3746,8 +3857,8 @@
                             curPx += commitDelta * dc.step;
                         }
                     }
-                    track.style.transform = `translate3d(${curPx}px,0,0)`;
                 }
+                track.style.transform = `translate3d(${curPx}px,0,0)`;
 
                 startOffset = curPx;
                 dc.offsetPx = curPx;
@@ -3791,7 +3902,12 @@
             function onEnd() {
                 if (!tracking) return;
                 tracking = false;
-                if (axis !== 'x') { axis = null; return; }
+                if (axis !== 'x') {
+                    axis = null;
+                    // 애니메이션 도중 탭·세로 스크롤로 멈춘 경우 제자리로 복귀
+                    if (Math.abs(dc.offsetPx) >= 1) snapDetailTo(0, 160);
+                    return;
+                }
                 axis = null;
                 cancelAnimationFrame(dc.dragRaf);
                 dc.dragRaf = 0;
@@ -6037,7 +6153,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.6</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.8</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
