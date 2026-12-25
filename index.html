@@ -2649,7 +2649,7 @@
                 const wants = timelineFilter.tags.map(t => t.toLowerCase());
                 filtered = filtered.filter(d => {
                     const entryTags = getDiaryAllTags(d).map(t => t.toLowerCase());
-                    return wants.every(w => entryTags.includes(w));
+                    return wants.some(w => entryTags.includes(w));
                 });
             }
             const countEl = document.getElementById('timelineResultCount');
