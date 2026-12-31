@@ -542,7 +542,7 @@
                 </button>
                 </div>
                 <div class="mt-auto pt-6 flex justify-end">
-                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.3.9</button>
+                    <button type="button" onclick="openChangelogModal()" id="appVersionBadge" class="px-2 py-1 -mr-2 rounded-lg text-[11px] font-medium text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition">v1.4.0</button>
                 </div>
             </div>
 
@@ -839,8 +839,15 @@
         const LEGACY_STORAGE_KEY = 'haru_diary_entries_v1';
         const DIARY_META_KEY = 'haema_diary_meta_v1';
         const DIARY_ENTRY_PREFIX = 'haema_diary_entry_v1:';
-        const APP_VERSION = 'v1.3.9';
+        const APP_VERSION = 'v1.4.0';
         const APP_CHANGELOG = [
+            {
+                ver: 'v1.4.0',
+                items: [
+                    'Google 로그인 시 이메일(login_hint)을 자동 저장해 계정 선택창 생략',
+                    '재로그인 시 prompt=none 무음 재인증을 먼저 시도하고 필요할 때만 일반 로그인으로 자동 전환'
+                ]
+            },
             {
                 ver: 'v1.3.9',
                 items: [
@@ -869,15 +876,6 @@
                 ver: 'v1.3.6',
                 items: [
                     '하단 점(.detail-dot-strip)에 인스타식 연속 슬라이딩 모션 복구 (DOM 최대 7개 버퍼 윈도우 + GPU translate3d로 렉 없이 이동)'
-                ]
-            },
-            {
-                ver: 'v1.3.5',
-                items: [
-                    '상세 카드 캐러셀을 3장 고정(이전/현재/다음) GPU translate3d 리사이클 구조로 전면 재작성 (660장 동시 렌더 제거)',
-                    '상세 모달 배경 blur 및 카드 opacity 전환 제거 → 빠른 스와이프 시 불투명·어두운 상태 고착 및 합성 렉 근본 해결',
-                    '스와이프 중 IndexedDB 조회·이미지 디코딩·점 갱신 동결, 정착 직후에만 프리로드 및 메모리 회수(revokeObjectURL)',
-                    '하단 점(.detail-dot-strip)을 최대 5개 버튼으로 경량화하고 버전 3곳(v1.3.5) 동기화'
                 ]
             }
         ];
@@ -4517,15 +4515,41 @@
                 gdriveConfig.accessToken = token;
                 gdriveConfig.tokenExpiresAt = Date.now() + Math.max(60, expiresIn - 60) * 1000;
                 persistGDriveConfig();
+                try { sessionStorage.removeItem('haema_oauth_silent'); } catch (e) {}
+                cacheGDriveEmailHint(token);
                 return { ok: true };
             }
             if (err && (wasPending || (params.get('state') || '').startsWith('haema_oauth_'))) {
+                let wasSilent = false;
+                try {
+                    wasSilent = sessionStorage.getItem('haema_oauth_silent') === '1';
+                    sessionStorage.removeItem('haema_oauth_silent');
+                } catch (e) {}
+                if (wasSilent && /interaction_required|login_required|consent_required|account_selection_required/i.test(String(err))) {
+                    connectGoogleDrive(true);
+                    return null;
+                }
                 return { ok: false, error: errDesc || err };
             }
             return null;
         }
 
-        function connectGoogleDrive() {
+        async function cacheGDriveEmailHint(token) {
+            try {
+                const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const email = data && data.user && data.user.emailAddress ? String(data.user.emailAddress).trim() : '';
+                if (email && email !== gdriveConfig.loginHint) {
+                    gdriveConfig.loginHint = email;
+                    persistGDriveConfig();
+                }
+            } catch (e) {}
+        }
+
+        function connectGoogleDrive(forceInteractive = false) {
             saveGDriveInputsToConfig();
             if (!gdriveConfig.clientId) {
                 return showDiagnostic('Google OAuth Client ID를 먼저 입력해주세요.', 'error');
@@ -4540,14 +4564,23 @@
             const state = 'haema_oauth_' + randPart;
             try { sessionStorage.setItem('haema_oauth_state', state); } catch (e) {}
             try { localStorage.setItem(GDRIVE_OAUTH_PENDING_KEY, '1'); } catch (e) {}
-            const authParams = new URLSearchParams({
+            const hint = (gdriveConfig.loginHint || '').trim();
+            const trySilent = Boolean(!forceInteractive && hint);
+            try {
+                if (trySilent) sessionStorage.setItem('haema_oauth_silent', '1');
+                else sessionStorage.removeItem('haema_oauth_silent');
+            } catch (e) {}
+            const paramsObj = {
                 client_id: gdriveConfig.clientId,
                 redirect_uri: redirectUri,
                 response_type: 'token',
                 scope: GDRIVE_SCOPE,
                 include_granted_scopes: 'true',
                 state
-            });
+            };
+            if (hint) paramsObj.login_hint = hint;
+            if (trySilent) paramsObj.prompt = 'none';
+            const authParams = new URLSearchParams(paramsObj);
             window.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + authParams.toString());
         }
 
@@ -6247,7 +6280,7 @@
             <div class="px-5 py-4 border-b border-stone-200/70 dark:border-stone-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-stone-800 dark:text-stone-100">업데이트 내역</span>
-                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.3.9</span>
+                    <span id="changelogCurrentVersion" class="px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-[10px] font-semibold text-amber-800 dark:text-amber-300">v1.4.0</span>
                 </div>
                 <button type="button" onclick="closeChangelogModal()" class="p-1 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition" aria-label="닫기">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
